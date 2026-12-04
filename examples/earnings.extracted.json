@@ -1,0 +1,55 @@
+{
+  "event_type": "earnings.extracted",
+  "schema_version": "1.0",
+  "event_id": "earnings.extracted:1.0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "issuer": {
+    "cik": "0001045810",
+    "ticker": "NVDA",
+    "company_name": "NVIDIA CORP"
+  },
+  "source": {
+    "filing_id": "0001045810-26-000088",
+    "snapshot_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "form_type": "8-K",
+    "filed_at": "2026-11-17T21:20:51.000000Z",
+    "ready_at": "2026-11-17T21:21:59.286000Z",
+    "primary_artifact_id": "synthetic-artifact",
+    "manifest_ref": "earnings-processing:v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/input"
+  },
+  "extraction": {
+    "reported_diluted_eps": [
+      {
+        "value": "2.70",
+        "currency": "USD",
+        "period_type": "quarterly",
+        "fiscal_year": 2027,
+        "fiscal_quarter": 3
+      }
+    ],
+    "adjusted_diluted_eps": [
+      {
+        "value": "2.68",
+        "currency": "USD",
+        "period_type": "quarterly",
+        "fiscal_year": 2027,
+        "fiscal_quarter": 3
+      }
+    ]
+  },
+  "processing": {
+    "work_id": "earnings-work:v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "processing_record_ref": "earnings-processing:v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "run_id": "initial",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "extraction_config_version": "synthetic-example",
+    "extraction_config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prompt_version": "eps-v6",
+    "response_schema_version": "earnings_eps.fiscal.v2",
+    "preparation_version": "filing-html-text-images-v1",
+    "acceptance_policy": "fiscal-eps-acceptance-v1"
+  },
+  "extraction_started_at": "2026-11-17T21:22:06.275975Z",
+  "extraction_completed_at": "2026-11-17T21:22:11.565639Z",
+  "created_at": "2026-11-17T21:22:11.700000Z"
+}

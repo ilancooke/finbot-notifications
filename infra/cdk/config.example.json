@@ -1,0 +1,12 @@
+{
+  "account": "123456789012",
+  "region": "us-east-1",
+  "stack_name": "finbot-notifications-prod",
+  "recipient": "pilot@example.test",
+  "source_topic_arn": "arn:aws:sns:us-east-1:123456789012:finbot-earnings-prod-validated",
+  "live_after": "2026-12-04T00:00:00Z",
+  "tickers": [],
+  "daily_limit": 100,
+  "max_attempts": 5,
+  "consumption_enabled": false
+}

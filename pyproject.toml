@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finbot-notifications"
+version = "0.1.0"
+description = "Personal earnings notifications from published Finbot events"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["boto3==1.43.114", "jsonschema==4.26.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "moto[dynamodb]==5.2.4", "aws-cdk-lib==2.273.0", "constructs==10.8.1", "build>=1.2,<2"]
+
+[project.scripts]
+notifications = "finbot_notifications.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+finbot_notifications = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,11 @@
+include AGENTS.md Dockerfile .dockerignore cdk.json package.json package-lock.json
+include requirements-runtime.lock requirements-dev.lock
+recursive-include examples *.json
+recursive-include docs *.md
+recursive-include infra *.py
+include infra/cdk/config.example.json
+exclude infra/cdk/config.prod.json
+global-exclude *.local.json
+recursive-include scripts *.py
+recursive-include tests *.py
+global-exclude __pycache__ *.pyc

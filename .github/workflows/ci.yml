@@ -1,0 +1,52 @@
+name: CI
+'on':
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      JSII_RUNTIME_PACKAGE_CACHE: /tmp/finbot-notifications-jsii
+      CDK_DISABLE_CLI_TELEMETRY: '1'
+      FINBOT_NOTIFICATIONS_CONFIG: infra/cdk/config.example.json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install pinned dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.lock
+          .venv/bin/python -m pip install --no-deps -e .
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Offline checks and preview
+        run: |
+          .venv/bin/python -m compileall -q src tests infra scripts
+          .venv/bin/python -m pytest
+          .venv/bin/python -m pip check
+          .venv/bin/python -m build
+          .venv/bin/python -m finbot_notifications preview examples/earnings.extracted.json > /tmp/notification-preview.txt
+          git diff --check
+      - name: Prepare infrastructure for review
+        run: |
+          .venv/bin/python scripts/build_lambda.py
+          npm run synth
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notifications-review-${{ github.sha }}
+          path: |
+            build/asset-manifest.json
+            cdk.out/
+            dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
