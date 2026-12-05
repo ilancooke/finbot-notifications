@@ -9,10 +9,11 @@ from finbot_notifications.events import canonical, parse_event
 from finbot_notifications.formatting import format_email
 
 
-@pytest.mark.parametrize('version', [1, 2])
+@pytest.mark.parametrize('version', [1, 2, 3])
 def test_contract_preserves_decimal_strings_and_source_links(event, clock, version):
     event['processing']['preparation_version'] = f'filing-html-text-images-v{version}'
-    event['processing']['extraction_config_version'] = f'eps-openai-luna-v6-v{version}'
+    event['processing']['prompt_version'] = 'eps-v6' if version < 3 else 'eps-v7'
+    event['processing']['extraction_config_version'] = (f'eps-openai-luna-v6-v{version}' if version < 3 else 'eps-openai-luna-v7-v1')
     parsed = parse_event(canonical(event))
     subject, body = format_email(parsed, clock.now())
     assert subject == "NVDA | FY2027 Q3 | Earnings extracted"
@@ -36,6 +37,7 @@ def test_annual_eps_and_missing_adjusted_are_explicit(event, clock):
     lambda e: e.update(event_type="other"),
     lambda e: e.update(schema_version="2.0"),
     lambda e: e['processing'].update(preparation_version='filing-html-text-images-v999'),
+    lambda e: e['processing'].update(prompt_version='eps-v999'),
     lambda e: e["issuer"].update(ticker="NVDA\nInjected"),
     lambda e: e["issuer"].update(company_name="NVIDIA\rInjected"),
     lambda e: e["source"].update(filed_at="2026-11-17T21:20:51"),

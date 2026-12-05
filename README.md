@@ -4,8 +4,9 @@ Personal email alerts for accepted `earnings.extracted` 1.0 events. This is an
 independent consumer with its own deployment and history. It does not acquire
 filings, run extraction, import sibling packages or modify upstream resources.
 
-**Status: implemented and validated locally; not deployed or sending email.**
-Production config starts with consumption and scheduled recovery disabled.
+**Status: the personal pilot is deployed.** The issuer-attribution compatibility
+update below is prepared locally and has not been deployed. Fresh installations
+start with consumption and scheduled recovery disabled.
 
 ## Personal pilot
 
@@ -66,7 +67,7 @@ snapshot and processing IDs. It is not a production replay or delivery test.
 ## Configuration and activation
 
 `infra/cdk/config.prod.json` is private local deployment configuration. It is
-excluded from Git, source distributions and Docker build contexts. The repository
+excluded from Git and source distributions. The repository
 contains only `infra/cdk/config.example.json` with synthetic recipient/account
 values. To configure a fresh checkout:
 
@@ -202,15 +203,10 @@ set a fresh `live_after`, enable consumption, synthesize/diff again, and activat
 under explicit user authorization. Waiting events before the new cutoff are recorded as skips.
 No email is sent merely by installing, testing or previewing this package.
 
-## Docker preview
+## Deployment
 
-```bash
-docker build -t finbot-notifications:local .
-docker run --rm --network none finbot-notifications:local
-```
-
-The image runs the offline preview as an unprivileged user. No shared data,
-credentials or `.env` files are baked in. Rebuild after changing code/dependencies.
+Production deployment targets AWS. Local development and checks use the Python
+commands in this README; no local Docker or homelab deployment is supported.
 
 ## Contract provenance
 
@@ -219,9 +215,15 @@ credentials or `.env` files are baked in. Rebuild after changing code/dependenci
 title updated to identify this snapshot. Runtime does not read the sibling repo.
 Future contract changes must be deliberately reviewed and covered by tests here.
 
-The 2026-12-05 compatibility update admits both `filing-html-text-images-v1` and
-`filing-html-text-images-v2` in the copied schema. V2 identifies the upstream
-byte-verified image format fix; event fields, EPS interpretation, filtering and
-delivery behavior are unchanged. Unknown preparation versions still fail
-validation. Deploy this compatible consumer before the earnings v2 release, then
-the filings producer update. Existing notification history remains intact.
+The pending issuer-attribution compatibility update accepts prompt `eps-v6` and
+`eps-v7`, and preparation `filing-html-text-images-v1`, `-v2`, and `-v3` (full
+`filing-html-text-images-` prefix for each). V2 identifies verified raster encoding;
+v3 adds upstream automatic company attribution and source validation. The v7 prompt clarifies
+issuer, consolidated common-share and diluted scope. Event fields, filtering and
+delivery behavior are unchanged; historical provenance stays valid, and unknown
+prompt/preparation versions remain invalid.
+
+Deploy this compatible consumer before earnings `eps-openai-luna-v7-v1`, then
+the filings co-registrant/Exhibit 99 fix. Resolved combined-report extractions produce normal accepted earnings events and
+notifications. Only ambiguous/conflicting outcomes omit the accepted event. Existing
+notification history remains intact. No deployment is performed by local validation.

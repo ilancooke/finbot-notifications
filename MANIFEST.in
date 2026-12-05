@@ -1,4 +1,4 @@
-include AGENTS.md Dockerfile .dockerignore cdk.json package.json package-lock.json
+include AGENTS.md cdk.json package.json package-lock.json
 include requirements-runtime.lock requirements-dev.lock
 recursive-include examples *.json
 recursive-include docs *.md

@@ -179,7 +179,7 @@
         },
         "prompt_version": {
           "type": "string",
-          "const": "eps-v6"
+          "enum": ["eps-v6", "eps-v7"]
         },
         "response_schema_version": {
           "type": "string",
@@ -187,7 +187,7 @@
         },
         "preparation_version": {
           "type": "string",
-          "enum": ["filing-html-text-images-v1", "filing-html-text-images-v2"]
+          "enum": ["filing-html-text-images-v1", "filing-html-text-images-v2", "filing-html-text-images-v3"]
         },
         "acceptance_policy": {
           "type": "string",

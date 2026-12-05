@@ -12,7 +12,7 @@ def test_private_deployment_values_are_excluded_from_distributions(tmp_path):
     root = Path(__file__).parents[1]
     project = tmp_path / "project"
     project.mkdir()
-    for name in ("pyproject.toml", "MANIFEST.in", "README.md", "AGENTS.md", "Dockerfile", ".dockerignore",
+    for name in ("pyproject.toml", "MANIFEST.in", "README.md", "AGENTS.md",
                  "cdk.json", "package.json", "package-lock.json", "requirements-dev.lock", "requirements-runtime.lock"):
         shutil.copy2(root / name, project / name)
     for name in ("src", "infra", "docs", "examples", "scripts"):
