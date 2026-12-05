@@ -212,3 +212,10 @@ credentials or `.env` files are baked in. Rebuild after changing code/dependenci
 `finbot-earnings` commit `01de83c`'s `earnings_extracted_v1.schema.json`, with the
 title updated to identify this snapshot. Runtime does not read the sibling repo.
 Future contract changes must be deliberately reviewed and covered by tests here.
+
+The 2026-12-05 compatibility update admits both `filing-html-text-images-v1` and
+`filing-html-text-images-v2` in the copied schema. V2 identifies the upstream
+byte-verified image format fix; event fields, EPS interpretation, filtering and
+delivery behavior are unchanged. Unknown preparation versions still fail
+validation. Deploy this compatible consumer before the earnings v2 release, then
+the filings producer update. Existing notification history remains intact.

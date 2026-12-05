@@ -6,6 +6,15 @@ Workspace instructions require explicit authorization for AWS resource changes.
 
 ## Proposed cloud changes
 
+For the 2026-12-05 image compatibility update, release the notification consumer
+that accepts preparation v1 and v2 before `finbot-earnings` v2, then release the
+filings validator. Preserve the current private production settings, including
+consumption state, ticker preferences and `live_after`; do not copy initial
+disabled/example settings over an activated pilot. This update requires no new
+resource or email subscription. Preserve dispatch history and deduplication.
+
+### Initial pilot infrastructure
+
 Use the account/recipient in ignored `infra/cdk/config.prod.json`, region
 `us-east-1`, new stack
 `finbot-notifications-prod`, termination protection enabled:

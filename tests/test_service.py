@@ -16,7 +16,10 @@ def key(event, settings):
     return notification_key(event["event_id"], settings.recipient)
 
 
-def test_success_duplicate_and_content_conflict(store, mail, settings, clock, event):
+@pytest.mark.parametrize('version', [1, 2])
+def test_success_duplicate_and_content_conflict(store, mail, settings, clock, event, version):
+    event['processing']['preparation_version'] = f'filing-html-text-images-v{version}'
+    event['processing']['extraction_config_version'] = f'eps-openai-luna-v6-v{version}'
     worker = service(store, mail, settings, clock)
     assert worker.receive(canonical(event)) == "published"
     record = store.get(key(event, settings))
