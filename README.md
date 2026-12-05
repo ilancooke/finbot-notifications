@@ -48,6 +48,12 @@ Tests block network access. DynamoDB integration tests use Moto, SNS wire tests
 use botocore Stubber, and CDK assertions synthesize locally without lookups.
 No live AWS integration tests run by default.
 
+The development lock includes `setuptools`, required by the offline distribution
+privacy test's `build --no-isolation` invocation. An editable installation can use
+a temporary build backend without installing it into the test environment; do
+not rely on a pre-existing local copy. Build tooling is not in the Lambda runtime
+lock.
+
 Render the synthetic fixture without AWS access, sending or cutoff filtering:
 
 ```bash
