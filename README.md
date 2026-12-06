@@ -4,7 +4,7 @@ Personal email alerts for accepted `earnings.extracted` 1.0 events. This is an
 independent consumer with its own deployment and history. It does not acquire
 filings, run extraction, import sibling packages or modify upstream resources.
 
-**Status: the personal pilot is deployed.** The issuer-attribution compatibility
+**Status: the personal pilot is deployed.** The preparation-v4 compatibility
 update below is prepared locally and has not been deployed. Fresh installations
 start with consumption and scheduled recovery disabled.
 
@@ -215,15 +215,19 @@ commands in this README; no local Docker or homelab deployment is supported.
 title updated to identify this snapshot. Runtime does not read the sibling repo.
 Future contract changes must be deliberately reviewed and covered by tests here.
 
-The pending issuer-attribution compatibility update accepts prompt `eps-v6` and
-`eps-v7`, and preparation `filing-html-text-images-v1`, `-v2`, and `-v3` (full
-`filing-html-text-images-` prefix for each). V2 identifies verified raster encoding;
-v3 adds upstream automatic company attribution and source validation. The v7 prompt clarifies
-issuer, consolidated common-share and diluted scope. Event fields, filtering and
-delivery behavior are unchanged; historical provenance stays valid, and unknown
-prompt/preparation versions remain invalid.
+The pending preparation-v4 compatibility update accepts prompt `eps-v6` and
+`eps-v7`, and preparation `filing-html-text-images-v1`, `-v2`, `-v3`, and `-v4`
+(full `filing-html-text-images-` prefix for each). V2 identifies byte-verified
+rasters. V3 introduced automatic issuer attribution/source validation. V4 retains
+upstream supporting evidence for audits but removes financial evidence checks as
+publication gates. The v7 prompt, event fields, filtering, formatting and delivery
+behavior are unchanged. Historical provenance remains valid and unknown versions
+remain invalid. Notifications validates the source topic/event contract; it does
+not reinterpret EPS or verify upstream financial evidence.
 
-Deploy this compatible consumer before earnings `eps-openai-luna-v7-v1`, then
-the filings co-registrant/Exhibit 99 fix. Resolved combined-report extractions produce normal accepted earnings events and
-notifications. Only ambiguous/conflicting outcomes omit the accepted event. Existing
-notification history remains intact. No deployment is performed by local validation.
+Deploy this consumer before earnings `eps-openai-luna-v7-v2`. No filings release
+or subscription change is needed. Explicit upstream issuer ambiguity/conflicts
+and schema/consistency failures still produce no accepted event. Reprocessing a
+previously blocked filing can produce a new event/email; existing notification
+history and deduplication remain intact. Local checks perform no deployment or
+live sends.

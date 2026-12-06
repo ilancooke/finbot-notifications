@@ -187,7 +187,7 @@
         },
         "preparation_version": {
           "type": "string",
-          "enum": ["filing-html-text-images-v1", "filing-html-text-images-v2", "filing-html-text-images-v3"]
+          "enum": ["filing-html-text-images-v1", "filing-html-text-images-v2", "filing-html-text-images-v3", "filing-html-text-images-v4"]
         },
         "acceptance_policy": {
           "type": "string",
