@@ -6,6 +6,17 @@ Workspace instructions require explicit authorization for AWS resource changes.
 
 ## Proposed cloud changes
 
+### Discovery timestamp addition (prepared)
+
+Release this consumer's optional `source.discovered_at` validation and formatting
+first, then the earnings passthrough, then the filings producer. New emails place
+Finbot discovery between SEC acceptance and documents ready; older events display
+it as unavailable. Preserve private settings, consumption, cutoffs and dispatch
+history. Existing stored messages are not rewritten and published notifications
+are not resent. No replay, fresh extraction, subscription, permission or new
+resource is needed. Build the Lambda asset and offline assembly using the existing
+workflow; cloud deployment remains a separately authorized operation.
+
 For the 2026-12-05 image compatibility update, release the notification consumer
 that accepts preparation v1 and v2 before `finbot-earnings` v2, then release the
 filings validator. Preserve the current private production settings, including

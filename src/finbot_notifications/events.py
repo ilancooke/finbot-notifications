@@ -37,6 +37,10 @@ def parse_event(text):
     created = timestamp(event["created_at"])
     filed = timestamp(event["source"]["filed_at"])
     ready = timestamp(event["source"]["ready_at"])
+    if "discovered_at" in event["source"]:
+        discovered = timestamp(event["source"]["discovered_at"])
+        if not filed <= discovered <= ready:
+            raise ValueError("Invalid discovery timestamp ordering")
     if not filed <= ready <= start <= end <= created:
         raise ValueError("Invalid event timestamp ordering")
     return event

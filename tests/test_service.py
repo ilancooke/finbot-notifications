@@ -17,7 +17,10 @@ def key(event, settings):
 
 
 @pytest.mark.parametrize('version', [1, 2, 3, 4])
-def test_success_duplicate_and_content_conflict(store, mail, settings, clock, event, version):
+@pytest.mark.parametrize('with_discovery', [False, True])
+def test_success_duplicate_and_content_conflict(store, mail, settings, clock, event, version, with_discovery):
+    if with_discovery:
+        event['source']['discovered_at'] = event['source']['filed_at']
     event['processing']['preparation_version'] = f'filing-html-text-images-v{version}'
     event['processing']['prompt_version'] = 'eps-v6' if version < 3 else 'eps-v7'
     event['processing']['extraction_config_version'] = (f'eps-openai-luna-v6-v{version}' if version < 3 else f'eps-openai-luna-v7-v{version - 2}')
@@ -26,6 +29,7 @@ def test_success_duplicate_and_content_conflict(store, mail, settings, clock, ev
     record = store.get(key(event, settings))
     assert record["sns_message_id"] == "sns-test-message"
     assert record["status"] == "published"
+    assert ("Finbot discovery (first observed on EDGAR):" in record['message']) == with_discovery
     assert "due" not in record and "recoverable" not in record
     assert worker.receive(canonical(event)) == "published"
     assert len(mail.sent) == 1

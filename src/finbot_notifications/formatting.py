@@ -20,10 +20,12 @@ def format_email(event, prepared_at):
         rows = event["extraction"][key]
         lines.extend([f"{label}: {row['value']} {row['currency']} ({period(row)})" for row in rows] or [f"{label}: not extracted"])
     lines += ["", f"Filing: {source['form_type']} | {accession}", f"SEC filing: {link}", "", "Timestamps (UTC):",
-              f"SEC acceptance: {source['filed_at']}", f"Documents ready: {source['ready_at']}",
+              f"SEC acceptance: {source['filed_at']}",
+              (f"Finbot discovery (first observed on EDGAR): {source['discovered_at']}" if "discovered_at" in source
+               else "Finbot discovery: unavailable in this event."),
+              f"Documents ready: {source['ready_at']}",
               f"Extraction started: {event['extraction_started_at']}", f"Extraction completed: {event['extraction_completed_at']}",
               f"Earnings event created: {event['created_at']}", f"Notification prepared: {utc_text(prepared_at)}",
-              "Discovery time is not included in the upstream earnings event.",
               "SNS acceptance is recorded separately; inbox arrival is measured manually.",
               "", f"Ready to extraction complete: {(timestamp(event['extraction_completed_at']) - timestamp(source['ready_at'])).total_seconds():.3f} seconds",
               f"Event ID: {event['event_id']}", f"Snapshot ID: {source['snapshot_id']}",

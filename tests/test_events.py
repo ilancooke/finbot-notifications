@@ -20,9 +20,22 @@ def test_contract_preserves_decimal_strings_and_source_links(event, clock, versi
     assert "Reported diluted EPS: 2.70 USD (FY2027 Q3)" in body
     assert "Adjusted diluted EPS: 2.68 USD (FY2027 Q3)" in body
     assert "/1045810/000104581026000088/0001045810-26-000088-index.html" in body
-    assert "Discovery time is not included" in body
+    assert "Finbot discovery: unavailable in this event." in body
     assert "SNS acceptance is recorded separately" in body
     assert "beat" not in body.lower()
+
+
+def test_discovery_is_preserved_and_displayed_in_chronological_order(event, clock):
+    event['source']['discovered_at'] = event['source']['filed_at']
+    parsed = parse_event(canonical(event))
+    assert parsed == event
+    _, body = format_email(parsed, clock.now())
+    labels = ['SEC acceptance:', 'Finbot discovery (first observed on EDGAR):', 'Documents ready:',
+              'Extraction started:', 'Extraction completed:', 'Earnings event created:', 'Notification prepared:']
+    positions = [body.index(label) for label in labels]
+    assert positions == sorted(positions)
+    assert f"{labels[1]} {event['source']['discovered_at']}" in body
+    assert 'unavailable' not in body
 
 
 def test_annual_eps_and_missing_adjusted_are_explicit(event, clock):
@@ -41,6 +54,11 @@ def test_annual_eps_and_missing_adjusted_are_explicit(event, clock):
     lambda e: e["issuer"].update(ticker="NVDA\nInjected"),
     lambda e: e["issuer"].update(company_name="NVIDIA\rInjected"),
     lambda e: e["source"].update(filed_at="2026-11-17T21:20:51"),
+    lambda e: e["source"].update(discovered_at=None),
+    lambda e: e["source"].update(discovered_at="2026-11-17T21:20:51"),
+    lambda e: e["source"].update(discovered_at="2026-02-30T21:20:51.000000Z"),
+    lambda e: e["source"].update(discovered_at="2026-11-16T00:00:00.000000Z"),
+    lambda e: e["source"].update(discovered_at=e["extraction_completed_at"]),
     lambda e: e.update(extraction_completed_at="2026-11-17T21:00:00Z"),
     lambda e: e["extraction"]["reported_diluted_eps"][0].update(value=2.70),
     lambda e: e["extraction"]["reported_diluted_eps"][0].update(fiscal_year=True),

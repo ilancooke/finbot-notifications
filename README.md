@@ -147,9 +147,13 @@ and no VPC/NAT gateway, new extraction calls, SES or per-user dedicated resource
 Emails include SEC acceptance, documents-ready, extraction start/end, event
 creation, notification preparation and submission-attempt timestamps in UTC.
 The dispatch record adds `sns_accepted_at`, SNS MessageId and failure counters.
-**The producer event does not carry discovery time**, so the pilot labels
-that gap explicitly. Discovery timing can be checked in the upstream filing
-record; it is not fabricated or substituted with documents-ready time.
+Prepared discovery timing update: when the producer supplies optional
+`source.discovered_at`, emails show **Finbot discovery (first observed on EDGAR)**
+between SEC acceptance and documents ready. This is Finbot's first observation,
+not SEC publication time. Validation requires acceptance <= discovery <= readiness.
+Older events remain valid and display discovery as unavailable. Saved notifications
+keep their original bodies; this applies to future notifications without replay,
+reprocessing or resending. Release notifications first, then earnings, then filings.
 
 SNS acceptance is not proof of mail-server or inbox delivery. Record inbox
 arrival manually during the pilot. These are email transport tests, not an
@@ -213,6 +217,10 @@ commands in this README; no local Docker or homelab deployment is supported.
 `finbot-earnings` commit `01de83c`'s `earnings_extracted_v1.schema.json`, with the
 title updated to identify this snapshot. Runtime does not read the sibling repo.
 Future contract changes must be deliberately reviewed and covered by tests here.
+
+The consumer snapshot now also accepts optional `source.discovered_at`, matching
+the producer's prepared 1.0 contract addition. The field is copied without inference;
+historical events without it remain valid.
 
 Supported provenance includes prompt `eps-v6` and
 `eps-v7`, and preparation `filing-html-text-images-v1`, `-v2`, `-v3`, and `-v4`
