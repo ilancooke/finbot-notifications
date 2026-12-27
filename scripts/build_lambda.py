@@ -28,7 +28,7 @@ def file_entries(directory):
         if path.is_file():
             content = path.read_bytes()
             result.append(dict(path=path.relative_to(directory).as_posix(), sha256=sha256(content), size_bytes=len(content)))
-    return result
+    return sorted(result, key=lambda entry: entry["path"])
 
 
 def zip_asset(directory, destination):

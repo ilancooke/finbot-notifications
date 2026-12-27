@@ -23,6 +23,18 @@ ROOT = Path(__file__).parents[1]
 COMMIT = "a" * 40
 
 
+def test_manifest_uses_the_same_path_order_as_zip_validation(tmp_path):
+    from scripts.build_lambda import file_entries
+    asset = tmp_path / "asset"
+    (asset / "package").mkdir(parents=True)
+    (asset / "package.dist-info").mkdir()
+    (asset / "package/__init__.py").write_text("")
+    (asset / "package.dist-info/METADATA").write_text("Name: package")
+    destination = tmp_path / "asset.zip"
+    zip_asset(asset, destination)
+    assert file_entries(asset) == zip_entries(destination.read_bytes())
+
+
 @pytest.fixture
 def artifact(tmp_path):
     directory = tmp_path / "application"
