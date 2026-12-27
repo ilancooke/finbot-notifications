@@ -65,6 +65,7 @@ jobs:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NOTIFICATIONS_DELIVERY_ENABLED == 'true'
     uses: ./.github/workflows/delivery.yml
+    secrets: inherit
     with:
       ci_artifact: ${{ needs.check.outputs.artifact }}
     permissions:

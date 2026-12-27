@@ -39,5 +39,6 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           mask-aws-account-id: true
       - env:
+          GH_TOKEN: ${{ github.token }}
           NOTIFICATIONS_DELIVERY_BINDINGS: ${{ secrets.NOTIFICATIONS_DELIVERY_BINDINGS }}
         run: .venv/bin/python -m scripts.qualify_application

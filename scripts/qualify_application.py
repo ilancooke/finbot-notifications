@@ -30,8 +30,10 @@ def denied(call, *args, **kwargs):
 def main():
     require(os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch", "qualification_requires_dispatch")
     commit = os.environ["GITHUB_SHA"]
-    verify_github(commit)
     aws = AWS(json.loads(os.environ[SERVICE.upper()+"_DELIVERY_BINDINGS"]))
+    identifier = valid_release(os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"])
+    PRIVATE_CONTEXT.update(aws=aws, release=identifier)
+    verify_github(commit)
     require(aws.settings["automatic_application_enabled"] is False, "qualification_after_activation")
     aws.verify_account("application")
     aws.access_fingerprint()
@@ -42,8 +44,6 @@ def main():
     manifest = retained["manifest"]
     require(manifest["artifact_origin"] == "ci-build", "qualification_requires_migrated_release")
     require(before["alias"] is not None, "qualification_requires_alias")
-    identifier = valid_release(os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"])
-    PRIVATE_CONTEXT.update(aws=aws, release=identifier)
     worker = aws.settings["stack"]
     prefix = worker.removesuffix("-prod")
     stack = before["stack_id"]

@@ -571,3 +571,26 @@ def test_qualification_stops_on_unexpected_permissions(target, artifact, config,
     else:
         qualify.main()
         assert len(updates)==1 and writes[-1].endswith('/qualification.json')
+
+
+def test_qualification_captures_context_before_github_preflight(config, monkeypatch):
+    from scripts import qualify_application as qualify
+    from unittest.mock import Mock
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / '.github/workflows/qualify-application.yml').read_text())
+    step = workflow['jobs']['qualify']['steps'][-1]
+    assert step['env']['GH_TOKEN'] == '${{ github.token }}'
+    aws = Mock()
+    monkeypatch.setenv('GITHUB_EVENT_NAME', 'workflow_dispatch')
+    monkeypatch.setenv('GITHUB_SHA', COMMIT)
+    monkeypatch.setenv('GITHUB_RUN_ID', '201')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '1')
+    monkeypatch.setenv('NOTIFICATIONS_DELIVERY_BINDINGS', json.dumps(config))
+    monkeypatch.setattr(qualify, 'AWS', lambda _: aws)
+    monkeypatch.setattr(qualify, 'PRIVATE_CONTEXT', {})
+    monkeypatch.setattr(qualify, 'verify_github', Mock(side_effect=RuntimeError('preflight unavailable')))
+    with pytest.raises(RuntimeError, match='preflight unavailable'):
+        qualify.main()
+    assert qualify.PRIVATE_CONTEXT == {'aws': aws, 'release': '201-1'}
+    assert not aws.mock_calls

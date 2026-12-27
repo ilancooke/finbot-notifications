@@ -12,6 +12,7 @@ jobs:
   rollback:
     if: github.ref == 'refs/heads/main' && vars.NOTIFICATIONS_DELIVERY_ENABLED == 'true'
     uses: ./.github/workflows/delivery.yml
+    secrets: inherit
     with:
       rollback_release: ${{ inputs.release }}
     permissions:
