@@ -512,3 +512,62 @@ def test_seed_existing_unversioned_stack_with_resolved_bootstrap(artifact, confi
     with pytest.raises(Blocked, match="mutable_parameter_reference"):
         release.seed(aws, release=config["seed_release"], commit=COMMIT, artifact=tmp_path)
     aws.s3.put_object.assert_not_called()
+
+
+@pytest.mark.parametrize('unexpected_grant', [False, True])
+def test_qualification_stops_on_unexpected_permissions(target, artifact, config, monkeypatch, unexpected_grant):
+    from types import SimpleNamespace
+    from botocore.exceptions import ClientError
+    from scripts import qualify_application as qualify
+    def reject(*args, **kwargs):
+        raise ClientError({'Error': {'Code': 'AccessDenied'}}, 'probe')
+    writes = []
+    updates = []
+    before = dict(stack_id='stack', alias={'FunctionVersion':'1'}, template=target,
+                  latest={'config': {'MemorySize':256}},mapping={'State':'Enabled'})
+    after = deepcopy(before)
+    def update_stack(**kwargs):
+        reject()
+    def s3_get(**kwargs):
+        data = b'pointer' if kwargs['Key']=='current.json' else artifact[0]
+        return dict(Body=io.BytesIO(data),VersionId='qualification-version',ServerSideEncryption='AES256')
+    def s3_put(**kwargs):
+        if 'IfMatch' not in kwargs:
+            reject()
+        raise ClientError({'Error': {'Code':'PreconditionFailed'}}, 'PutObject')
+    class QualificationAWS:
+        settings = config
+        cf = SimpleNamespace(update_stack=update_stack, execute_change_set=reject)
+        iam = SimpleNamespace(list_role_policies=lambda **_: {'PolicyNames':['exact']},
+            get_role_policy=lambda **_: {'PolicyDocument':{'Version':'2012-10-17','Statement':[]}},
+            put_role_policy=(lambda **_: None) if unexpected_grant else reject)
+        lambda_ = SimpleNamespace(update_function_configuration=reject)
+        sts = SimpleNamespace(assume_role=reject)
+        s3 = SimpleNamespace(get_object=s3_get,put_object=s3_put)
+        def verify_account(self, kind): assert kind=='application'
+        def access_fingerprint(self): return 'verified'
+        def drift(self): pass
+        def snapshot(self): return after if updates else before
+        def baseline_receipt(self, value): return {'release':'100-1'}
+        def retained(self, value): return artifact[0], {'manifest':artifact[1]}
+        def immutable(self, key, content): writes.append(key)
+        def update(self, template, route, identifier):
+            assert route=='application'
+            updates.append(template)
+            after['template']=template
+        def finish(self, receipt, state): pass
+    monkeypatch.setenv('GITHUB_EVENT_NAME','workflow_dispatch')
+    monkeypatch.setenv('GITHUB_SHA',COMMIT)
+    monkeypatch.setenv('GITHUB_RUN_ID','200')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT','1')
+    monkeypatch.setenv('NOTIFICATIONS_DELIVERY_BINDINGS',json.dumps(config))
+    monkeypatch.setattr(qualify,'AWS',lambda _:QualificationAWS())
+    monkeypatch.setattr(qualify,'verify_github',lambda _:None)
+    monkeypatch.setattr(qualify,'verify_health',lambda *_:None)
+    if unexpected_grant:
+        with pytest.raises(ValueError,match='unexpected_permission'):
+            qualify.main()
+        assert not updates and not writes
+    else:
+        qualify.main()
+        assert len(updates)==1 and writes[-1].endswith('/qualification.json')
