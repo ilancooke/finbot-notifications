@@ -1,0 +1,12 @@
+{
+  "Dispatches6D065C13": "AWS::DynamoDB::Table",
+  "FailedWork46CEEE4F": "AWS::SQS::Queue",
+  "FailedSourceDelivery586D7833": "AWS::SQS::Queue",
+  "FailedEmailDelivery5E1CDE1A": "AWS::SQS::Queue",
+  "Input49F21B70": "AWS::SQS::Queue",
+  "EarningsSubscription": "AWS::SNS::Subscription",
+  "PersonalEmail": "AWS::SNS::Subscription",
+  "WorkerRole8DD27D41": "AWS::IAM::Role",
+  "Worker11F36D0F": "AWS::Lambda::Function",
+  "WorkerSqsEventSourcefinbotnotificationsprodInput63C7CD65B1CCDDAF": "AWS::Lambda::EventSourceMapping"
+}

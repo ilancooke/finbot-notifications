@@ -1,8 +1,11 @@
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import socket
+
+os.environ.setdefault("JSII_RUNTIME_PACKAGE_CACHE", "disabled")
 
 import boto3
 from moto import mock_aws

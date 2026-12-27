@@ -1,11 +1,18 @@
 # finbot-notifications
 
+[Phase 3.5 retry and recovery](docs/DEPLOYMENT.md#release-retry-and-evidence-repair)
+is prepared locally. After activation, push to main for routine changes and
+use GitHub Actions for approvals, retries and compatible rollback.
+
 Personal email alerts for accepted `earnings.extracted` 1.0 events. This is an
 independent consumer with its own deployment and history. It does not acquire
 filings, run extraction, import sibling packages or modify upstream resources.
 
 **Status: the personal pilot and preparation-v4 compatibility are deployed.**
 Fresh installations start with consumption and scheduled recovery disabled.
+Delivery automation is implemented locally and defaults off; live installation
+and the first alias migration remain separately authorized rollout work. See
+[production delivery](docs/DEPLOYMENT.md) for push, approval, pause and rollback.
 
 ## Personal pilot
 
@@ -147,7 +154,7 @@ and no VPC/NAT gateway, new extraction calls, SES or per-user dedicated resource
 Emails include SEC acceptance, documents-ready, extraction start/end, event
 creation, notification preparation and submission-attempt timestamps in UTC.
 The dispatch record adds `sns_accepted_at`, SNS MessageId and failure counters.
-Prepared discovery timing update: when the producer supplies optional
+Discovery timing: when the producer supplies optional
 `source.discovered_at`, emails show **Finbot discovery (first observed on EDGAR)**
 between SEC acceptance and documents ready. This is Finbot's first observation,
 not SEC publication time. Validation requires acceptance <= discovery <= readiness.
@@ -182,6 +189,12 @@ the console/logs/failure queues remain necessary if that email path is unhealthy
 
 ## Infrastructure build and deployment review
 
+The [delivery implementation and setup guide](docs/CICD_DELIVERY.md) describes
+the exact-artifact pipeline, private production plans, scoped roles and rollout
+prerequisites. Once installed, routine application pushes use Actions; reviewed
+infrastructure changes need one approval. Local commands below are engineering
+checks, not a routine production deployment sequence.
+
 Build the Linux x86-64/Python 3.13 dependency asset and offline assembly:
 
 ```bash
@@ -200,11 +213,11 @@ Local production synth/diff output contains the recipient and AWS account. Keep
 to public GitHub artifacts/releases. Source archives and wheels exclude the
 private production config even when it exists locally.
 
-Initial deployment creates the email subscription and confirmation email with
-worker/recovery disabled. After confirmation, verify source/destination wiring,
-set a fresh `live_after`, enable consumption, synthesize/diff again, and activate
-under explicit user authorization. Waiting events before the new cutoff are recorded as skips.
-No email is sent merely by installing, testing or previewing this package.
+The pilot is already installed. Preserve its current subscription, cutoff,
+preferences and consumption state during delivery migration. The
+[historical first-installation checklist](docs/INITIAL_PILOT_HISTORY.md) is retained
+for provenance; do not repeat its subscription/activation steps for a code release.
+Local tests, packaging and preview send no email.
 
 ## Deployment
 
@@ -219,7 +232,7 @@ title updated to identify this snapshot. Runtime does not read the sibling repo.
 Future contract changes must be deliberately reviewed and covered by tests here.
 
 The consumer snapshot now also accepts optional `source.discovered_at`, matching
-the producer's prepared 1.0 contract addition. The field is copied without inference;
+the producer's compatible 1.0 contract addition. The field is copied without inference;
 historical events without it remain valid.
 
 Supported provenance includes prompt `eps-v6` and

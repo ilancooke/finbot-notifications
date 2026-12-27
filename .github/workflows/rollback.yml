@@ -1,0 +1,20 @@
+name: Roll back application
+'on':
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Successful retained release ID (from its deployment summary)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main' && vars.NOTIFICATIONS_DELIVERY_ENABLED == 'true'
+    uses: ./.github/workflows/delivery.yml
+    with:
+      rollback_release: ${{ inputs.release }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write

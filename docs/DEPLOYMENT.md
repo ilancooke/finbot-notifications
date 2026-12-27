@@ -1,118 +1,147 @@
-# Personal pilot deployment review
+# Production delivery
 
-The source is locally implemented. **No stack, resource, subscription or live
-email has been created by this implementation.** AWS MCP remains read-only.
-Workspace instructions require explicit authorization for AWS resource changes.
+Phase 1 implements delivery locally. The new workflows are **disabled until the
+separately authorized installation and rollout**. Nothing in this change creates
+AWS resources, changes GitHub settings, publishes a workflow, sends an email, or
+activates standing deployment authority. The existing pilot keeps its settings.
 
-## Proposed cloud changes
+After installation, the normal experience is:
 
-### Discovery timestamp addition (prepared)
+| Change | What you do | What Actions does |
+| --- | --- | --- |
+| Application code | Push to main, watch CI | Test, build/test one ZIP, plan, deploy, verify, retain it |
+| Infrastructure, settings, delivery tools, unknown change | Push, review the plan, approve the environment deployment | Apply exactly that plan, verify, retain evidence |
+| Documentation only | Push | Validate and report no deployment when the actual target is unchanged |
+| Compatible application rollback | Run **Roll back application** on main; enter a successful release ID | Use current tools and the retained ZIP; preserve current settings |
 
-Release this consumer's optional `source.discovered_at` validation and formatting
-first, then the earnings passthrough, then the filings producer. New emails place
-Finbot discovery between SEC acceptance and documents ready; older events display
-it as unavailable. Preserve private settings, consumption, cutoffs and dispatch
-history. Existing stored messages are not rewritten and published notifications
-are not resent. No replay, fresh extraction, subscription, permission or new
-resource is needed. Build the Lambda asset and offline assembly using the existing
-workflow; cloud deployment remains a separately authorized operation.
+Automatic application releases additionally require a verified restricted
+CloudFormation execution path. Until that proof exists, code changes reach the
+infrastructure approval gate. Approval never bypasses a stale baseline, checksum
+failure, drift, or incompatibility.
 
-For the 2026-12-05 image compatibility update, release the notification consumer
-that accepts preparation v1 and v2 before `finbot-earnings` v2, then release the
-filings validator. Preserve the current private production settings, including
-consumption state, ticker preferences and `live_after`; do not copy initial
-disabled/example settings over an activated pilot. This update requires no new
-resource or email subscription. Preserve dispatch history and deduplication.
+## Routine release and approval
 
-### Initial pilot infrastructure
+Open this repository's Actions run. CI has no production credentials or settings.
+It builds Linux x86-64/Python 3.13 wheels, creates `lambda.zip` and an exact
+commit/run/attempt manifest, then imports and previews the **extracted ZIP** under
+isolated native Python with networking blocked. A synthetic CDK synth and access
+setup synth are also required. Public artifacts contain application code and its
+manifest only; they never contain a production assembly or configuration.
 
-Use the account/recipient in ignored `infra/cdk/config.prod.json`, region
-`us-east-1`, new stack
-`finbot-notifications-prod`, termination protection enabled:
+When `NOTIFICATIONS_DELIVERY_ENABLED` is exactly `true`, a successful main push
+calls the repository's delivery coordinator. Its `production-plan` job uses the
+protected production configuration to synthesize the target with the already
+tested ZIP. Production assemblies, templates, baselines, full fingerprints and
+failure diagnostics go to the package's private S3 archive. No application rebuild
+occurs during planning or after approval.
 
-- One on-demand DynamoDB dispatch/outbox table, retained, deletion-protected,
-  PITR-enabled, with a KEYS_ONLY due-work GSI and no TTL.
-- Four retained SSE-SQS queues: input, failed processing, failed source delivery,
-  failed email delivery. All have 14-day retention; input has 360-second visibility.
-- One SNS email topic and a subscription for the configured personal recipient.
-- One SQS subscription on the existing earnings output SNS topic. Only that new
-  subscription is owned here. No producer configuration or existing output queue
-  changes, and no reads/writes of upstream processing tables.
-- One Python 3.13/x86-64 Lambda (256 MB, 60 seconds), execution role and scoped
-  policy. It can consume its queue, update its own table, query its due GSI,
-  inspect/publish to its own email topic and write its own logs.
-- One SQS event mapping (max concurrency two) and one minutely recovery rule.
-  **Both are initially disabled.** No reserved Lambda concurrency is requested.
-- One retained 30-day log group, one review metric filter and six alarms sending
-  to the same personal email topic. SNS->SQS grants restrict source account/topic.
-- CDK asset publication to the account's existing bootstrap asset bucket and a
-  CloudFormation stack operation under the approved deployment identity.
+The public summary contains only commit/release ID, routing reason, verification
+result and enumerated resource/property change categories. Inspect the corresponding
+private `candidates/<run-id>-<attempt>/bundle.json` and `assembly.zip` in the AWS
+console for values when reviewing a settings or infrastructure change. Do not paste
+these files or their contents into GitHub logs, issues, PRs, or public artifacts.
+The reviewed job uses `production-infrastructure`; the routine path uses
+`production`. Both are main-only, with administrator bypass disabled; the
+infrastructure environment requires the configured owner reviewer.
 
-No SES identities, domain, NAT gateway, new extraction/model calls, API, website,
-public signup flow, secrets or new producer permission grants are proposed.
+The coordinator holds one concurrency group through planning, approval, deployment
+and verification. Rollback uses the same coordinator and lock. New pushes cannot
+bypass a pending infrastructure approval, and active operations are not cancelled
+by newer runs. GitHub may supersede pending runs; the apply job independently
+checks that its commit is still current main and its entire deployed baseline is
+unchanged. Superseded or changed plans stop rather than silently replanning under
+an old approval. Retry failed jobs for an unchanged plan. Prepare a fresh plan
+when the commit or baseline has changed.
 
-## Review artifacts
+## Alias migration and verification
 
-Keep the production config, generated assembly and diff private. They contain
-the real recipient/account. Public CI explicitly synthesizes the synthetic
-`config.example.json`; it does not deploy. Never upload production artifacts to
-public GitHub workflow artifacts or releases.
+The first release adds a retained published version and a `production` alias,
+changes the existing SQS mapping's function target to that alias and moves the
+existing recovery rule's target/permission to the alias. This is a reviewed
+infrastructure migration. The function, worker role, mapping, DynamoDB table,
+queues and both SNS subscriptions retain their logical IDs. It creates no new
+subscription or confirmation email. Preserve the exact private production config,
+including recipient, preferences, limits, fixed cutoff and consumption state.
 
-1. Run the README checks in this repo's `.venv` and build the Lambda asset.
-2. Review `build/asset-manifest.json`, including dependency lock digest and every
-   asset file hash. The Linux dependency binaries must target Python 3.13/x86-64.
-3. Run the offline synth; inspect `cdk.out/finbot-notifications-prod.template.json`.
-4. Obtain a read-only CDK diff (`cdk diff --no-change-set`) with the intended
-   deployment identity and verify that no existing resources are changed/replaced.
-   The default diff may create a change set; use the explicit read-only flag.
-   Do not bootstrap implicitly.
-5. Request explicit approval of this resource list and the disabled deployment.
+Later application releases may change only function Code, a retained version and
+the existing alias's version target. Recipient, cutoff, settings, runtime, role,
+permissions, triggers and consumption changes require review. Subscription changes,
+storage identity/schema changes, retention reductions and protected resource
+removal stop for a separate migration; an ordinary approval is insufficient.
+The prepared infrastructure role supports bounded updates to this service, not
+arbitrary new resources. An unsupported change needs a separately reviewed access
+update; never fall back to the shared bootstrap administrator.
 
-Deploying the email subscription causes AWS to send its confirmation email.
-The user must click that link. Configuration is not proof of confirmation.
+Verification reads the final CloudFormation template and actual Lambda latest and
+published-version checksums/configuration, alias/version identity, mapping state
+and settings, and recovery rule state/target/settings. Both triggers must reference
+the alias and agree with the intended enabled/disabled state. It invokes no Lambda,
+reads no dispatch records and sends no test email. Healthy resources do not prove
+inbox delivery, financial accuracy, or exactly-once notification delivery.
 
-## Activation and live validation
+## Pause and rollback
 
-After the authorized disabled deployment:
+For a reviewed pause, change protected `consumption_enabled` to `false` and push a
+reviewed infrastructure change (a documentation commit can initiate replanning).
+The pipeline disables **both** the SQS mapping and recovery rule and preserves
+queues, subscriptions, cutoff and dispatch history. Resume is another reviewed
+configuration release; do not refresh the cutoff as part of a routine deployment.
 
-1. Confirm email subscription ARN/status and exact recipient through read-only
-   AWS inspection. The personal worker fails closed on extra subscribers.
-2. Verify all outputs, SNS->SQS policies, encryption, queues and disabled workers.
-3. Choose the current UTC activation cutoff; update `live_after` and set
-   `consumption_enabled` to true in the production config.
-4. Repeat tests, asset build, synth and read-only diff. Activation enables the
-   event mapping and rule. Proceed under existing explicit authorization if it
-   covers these reviewed activation changes; otherwise request that authorization.
-   Material changes outside the approved plan require a new review.
-5. Use the next genuine extraction to verify one persisted `published` record,
-   SNS acknowledgment and manually observed inbox email. An initial synthetic
-   cloud smoke would require explicit approval and must be labeled as a test.
-6. Verify a duplicate-delivery test only if separately authorized. A normal
-   repeated input must reuse the dispatch record; never delete history to test.
+Choose a successful retained release ID from a previous verified summary and run
+**Roll back application** on main. The planner reads that release's checksummed
+ZIP and successful receipt directly from S3, so expiration of the original CI
+artifact does not matter. It checks an exact conservative infrastructure/configuration
+compatibility fingerprint, uses the current template and current workflow tools,
+and replaces only code/version/alias identity. Current operational settings and
+stored dispatch history remain in place. Changed infrastructure/configuration or
+an unverified seed blocks rollback for a reviewed recovery plan. The unaliased
+pre-migration seed is retained for evidence/emergency recovery; it is not automatically
+compatible with the migrated alias stack. The first successful alias release
+becomes the automatic rollback baseline.
 
-Messages received while disabled are queued. Events older than activation cutoff
-are skipped when consumption starts. The original earnings inspection queue is
-untouched. Source SQS messages expire after 14 days; staged outbox work does not.
+No old full stack is replayed and no storage rollback, queue redrive, event replay,
+record deletion or uncertain-outcome resend is performed. An ambiguous SNS outcome
+still needs human review of the saved dispatch and inbox evidence. See the README
+for the existing bounded recovery semantics. The original initial-pilot deployment
+checklist remains in [INITIAL_PILOT_HISTORY.md](INITIAL_PILOT_HISTORY.md) as history.
 
-## Pause and recovery
+## Failed or interrupted release
 
-For an approved pause, set `consumption_enabled=false` and review/deploy that
-change. Disable **both** mapping and recovery rule; an input-only pause leaves
-outbox sends active. Keep subscriptions, queues and history intact. No replay,
-purge, deletion, retry or uncertain-outcome resend is automatic.
+CloudFormation performs its normal stack rollback on update failure; tooling does
+not issue a second speculative deployment, call `ContinueUpdateRollback`, or
+revert data resources. A failed verification produces no successful archive receipt.
+Detailed exceptions remain in private `diagnostics-*.txt` objects under the
+candidate/release prefix, with a mode-0600 runner-local fallback if S3 is unavailable.
+Public output says whether a runtime update was attempted, without printing raw
+SDK or subprocess errors. A cancelled runner can leave CloudFormation progressing;
+subsequent releases block on an unstable or unrecognized baseline. Inspect and
+reconcile it under a separately authorized recovery before retrying. Do not delete
+history or turn off checks to get a green run.
 
-On `uncertain`, inspect the retained dispatch, SNS MessageId if present and inbox.
-An SNS timeout does not establish whether publication occurred. Record the human
-finding before planning any resend. A follow-up recovery feature should preserve
-the original record and use a separately attributable attempt. On `failed`, fix
-the underlying configuration/permission error and plan a reviewed recovery.
+## One-time installation
 
-On daily cap, work remains `deferred` until next UTC day; expected delay is
-recorded as `reason=daily_cap`. On pending email confirmation, it is
-`reason=subscription_unconfirmed`. These deferrals do not consume retry budget.
-The minutely sweep takes ten due records at a time and safely fences concurrent
-workers. Delivery readiness is checked before reserving paid send capacity.
+[Delivery setup](CICD_DELIVERY.md) describes the protected settings, role boundaries,
+archive seed, proof and review bundle. Installation and first alias migration are
+phase-4 rollout operations, not actions performed by phase 1. Routine releases need
+none of the workstation build/deployment commands from the historical runbook.
 
-Review CloudWatch's six alarms, DLQs and DynamoDB records during the pilot. An
-email subscription bounce/suspension can make notifications and email alarms
-unavailable together; inbox absence is not evidence of no upstream events.
+## Release retry and evidence repair
+
+After installation, use **Re-run failed jobs** for a temporary failure. The
+original build and prepared plan keep their own IDs. For a fresh plan, open
+**Actions → delivery.yml → Run workflow** on main and supply only `ci_run` from
+the current main push. If the latest actual validation failed or its artifact
+expired, rerun all CI jobs on current main. A changed plan needs fresh review.
+
+When AWS completes a rollback and the prior configuration, permissions and
+health still match the receipt, push the correction normally. If AWS completed
+the intended deployment but the archive write failed, retry the failed job.
+For reviewed repair, use the same workflow with only `recover_release` set to
+the original **plan release ID**. Inspect the preview and private
+`candidates/<id>/changes.diff`, then approve the infrastructure job. It can
+complete evidence for an exact, previously started deployment without updating
+the runtime. Wrong settings, changed permissions, unknown releases or uncertain
+health require investigation. Never use repair to adopt unexplained changes.
+
+Rollback remains a separate action for restoring compatible retained code.
+See [release controls](CICD_DELIVERY.md#phase-35-release-controls).

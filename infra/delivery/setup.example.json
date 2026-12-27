@@ -1,0 +1,11 @@
+{
+  "account": "123456789012",
+  "region": "us-east-1",
+  "stack": "finbot-notifications-prod",
+  "archive_bucket": "finbot-notifications-releases-example",
+  "worker_role_arn": "arn:aws:iam::123456789012:role/finbot-notifications-prod-WorkerRoleEXAMPLE",
+  "mapping_uuid": "00000000-0000-4000-8000-000000000000",
+  "legacy_asset_arn": "arn:aws:s3:::example-private-bootstrap/existing-notifications.zip",
+  "source_subscription_arn": "arn:aws:sns:us-east-1:123456789012:finbot-earnings-prod-validated:00000000-0000-4000-8000-000000000001",
+  "email_subscription_arn": "arn:aws:sns:us-east-1:123456789012:finbot-notifications-prod-email:00000000-0000-4000-8000-000000000002"
+}
