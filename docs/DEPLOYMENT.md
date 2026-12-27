@@ -1,11 +1,11 @@
 # Production delivery
 
-Phase 1 implements delivery locally. The new workflows are **disabled until the
-separately authorized installation and rollout**. Nothing in this change creates
-AWS resources, changes GitHub settings, publishes a workflow, sends an email, or
-activates standing deployment authority. The existing pilot keeps its settings.
+The notifications pipeline is installed and enabled. Its first alias migration
+and restricted application-role qualification completed during the authorized
+Phase 4 rollout. Existing pilot settings and enabled consumption were preserved.
+Fresh installations still default off and require separate rollout authorization.
 
-After installation, the normal experience is:
+The normal experience is:
 
 | Change | What you do | What Actions does |
 | --- | --- | --- |
@@ -15,9 +15,24 @@ After installation, the normal experience is:
 | Compatible application rollback | Run **Roll back application** on main; enter a successful release ID | Use current tools and the retained ZIP; preserve current settings |
 
 Automatic application releases additionally require a verified restricted
-CloudFormation execution path. Until that proof exists, code changes reach the
-infrastructure approval gate. Approval never bypasses a stale baseline, checksum
+CloudFormation execution path. The installed pipeline has private, immutable
+qualification evidence bound to its effective access fingerprint. An access
+change invalidates that proof and blocks release until fresh evidence is installed.
+With automatic mode disabled, code changes reach the infrastructure approval gate.
+Approval never bypasses a stale baseline, checksum
 failure, drift, or incompatibility.
+
+The independent deployment-protection App checks deployment files against a
+separately administered approved revision before a protected job starts. Changes
+to workflows or delivery tooling need that independent review as well as the
+normal infrastructure approval. Routine source changes need no CLI commands.
+Do not disable the App to get a release through.
+
+To pause new deployment jobs, an administrator sets the repository variable
+`NOTIFICATIONS_DELIVERY_ENABLED=false`. This does not stop event consumption or
+cancel an active release. Wait for an active release to finish and inspect its
+receipt before handing off. The consumption pause below is a separate reviewed
+runtime configuration change.
 
 ## Routine release and approval
 

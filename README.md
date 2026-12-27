@@ -1,8 +1,9 @@
 # finbot-notifications
 
-[Phase 3.5 retry and recovery](docs/DEPLOYMENT.md#release-retry-and-evidence-repair)
-is prepared locally. After activation, push to main for routine changes and
-use GitHub Actions for approvals, retries and compatible rollback.
+Production delivery is installed. Push to main for routine application changes;
+use GitHub Actions for infrastructure approvals, retries and compatible rollback.
+See [production delivery](docs/DEPLOYMENT.md), including
+[retry and recovery](docs/DEPLOYMENT.md#release-retry-and-evidence-repair).
 
 Personal email alerts for accepted `earnings.extracted` 1.0 events. This is an
 independent consumer with its own deployment and history. It does not acquire
@@ -10,8 +11,8 @@ filings, run extraction, import sibling packages or modify upstream resources.
 
 **Status: the personal pilot and preparation-v4 compatibility are deployed.**
 Fresh installations start with consumption and scheduled recovery disabled.
-Delivery automation is implemented locally and defaults off; live installation
-and the first alias migration remain separately authorized rollout work. See
+The production alias migration and restricted application-role qualification
+are complete. Fresh delivery installations default off. See
 [production delivery](docs/DEPLOYMENT.md) for push, approval, pause and rollback.
 
 ## Personal pilot

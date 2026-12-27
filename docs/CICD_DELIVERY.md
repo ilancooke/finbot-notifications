@@ -147,6 +147,24 @@ get neither production environment nor OIDC permission. Custom immutable reposit
 subjects are the phase-0 verified values; installation must recheck the actual
 GitHub OIDC customization before enabling access.
 
+## Installed notifications rollout
+
+Phase 4 installed the access/archive stack, protected GitHub environments and
+independent deployment-protection App. The alias migration and restricted
+application-role qualification succeeded, preserving pilot settings. Automatic
+application bindings now reference immutable private permission evidence; the
+repository delivery flag controls whether new delivery jobs start. Installation
+examples below remain safe defaults, not the current live activation record.
+Private receipts and the workspace Phase 4 checkpoint contain rollout evidence.
+
+The one-time **Qualify restricted application delivery** workflow requires an
+owner gate and refuses to run with automatic mode enabled. It uses the same
+verified ZIP bytes under another immutable location, probes permission denials,
+and verifies unchanged operational settings. It records qualification evidence
+but cannot grant itself automatic authority or write the authorization prefix.
+Its GitHub preflight uses the job token, and failures are captured privately from
+the start of preflight. Routine releases do not use this workflow.
+
 ## Seed, proof and durable evidence
 
 Before enabling any pipeline, archive the actual current Lambda ZIP and manifest,
