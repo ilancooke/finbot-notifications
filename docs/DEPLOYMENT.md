@@ -21,6 +21,13 @@ The normal experience is:
 | Documentation only | Push | Validate and report no deployment when the actual target is unchanged |
 | Compatible application rollback | Run **Roll back application** on main; enter a successful release ID | Use current tools and the retained ZIP; preserve current settings |
 
+For a documentation-only merge, CI still runs checks and builds the ZIP. The
+planner compares the proposed application and infrastructure with the verified
+production baseline. Documentation is outside the runtime ZIP; when the actual
+target and deployed code are unchanged, the planner selects `noop` and the apply
+job is skipped. This is an actual-target comparison, not a blanket exemption for
+Markdown filenames. A mixed documentation/code change follows the normal route.
+
 Automatic application releases additionally require a verified restricted
 CloudFormation execution path. The installed pipeline has private, immutable
 qualification evidence bound to its effective access fingerprint. An access

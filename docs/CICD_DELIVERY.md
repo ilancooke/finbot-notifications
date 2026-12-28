@@ -1,10 +1,20 @@
 # Delivery implementation and installation boundary
 
+**Deploy Guard retirement — 2026-12-28:** all three service cutovers are complete.
+The GitHub App, two dedicated AWS stacks, webhook table and pinned host ZIP version
+are removed; App-only source was retired from workspace tooling. The dedicated
+secret has 30-day recovery until 2027-01-27 17:13:51.395 UTC; restoring it cannot
+restore the App. Audit logs retain 30-day event retention, owner `ilancooke`, group
+review 2027-01-27; group deletion requires separate authorization. Service resources,
+shared release storage/tooling, historical authorization/qualification objects and
+release receipts remain. Current proof validation still needs those old evidence
+objects. Routine delivery and recovery use the installed owner-reviewed-main policy.
+
 **Simplification status: installed and enabled.** Notifications uses schema-2
 `owner-reviewed-main-v1` authorization and no custom deployment-protection rule.
 The [policy transition record](CICD_POLICY_TRANSITION.md) preserves the controlled
-cutover procedure. No deployment IAM grant or runtime setting changed. Earnings
-and filings retain their existing App policy until their separate cutovers.
+cutover procedure. No deployment IAM grant or runtime setting changed. All three
+services now use owner-reviewed-main delivery.
 
 Phase 4 installation, alias migration and actual restricted-role qualification
 are complete. Automatic application delivery is enabled: push main and watch CI.
@@ -183,7 +193,9 @@ and exactly the infrastructure owner reviewer remain. Normal main-push acceptanc
 [52219690503](https://github.com/ilancooke/finbot-notifications/actions/runs/52219690503)
 passed on the automatic application route without an App or manual approval. The
 new alias version and exact tested ZIP were verified with original settings and
-both enabled triggers preserved. Other packages and the App host remain unchanged.
+both enabled triggers preserved. Other packages and the App host were unchanged
+at this Step 2 checkpoint; all three cutovers and Step 8 retirement subsequently
+completed.
 
 The one-time **Qualify restricted application delivery** workflow requires an
 owner gate and refuses to run with automatic mode enabled. It uses the same
