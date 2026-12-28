@@ -1,10 +1,9 @@
 # Production delivery
 
-**Transition status:** owner-reviewed-main delivery is prepared locally, not yet
-installed. The live Phase 4 pipeline still has Deploy Guard and old authorization.
-Follow [the one-time cutover](CICD_POLICY_TRANSITION.md) before publishing this
-checkout. The routine procedure below describes behavior after cutover; historical
-Phase 4 independent tooling approval applies until then.
+**Owner-reviewed-main delivery is installed and enabled.** Notifications uses
+schema-2 authorization and no Deploy Guard rule or tooling-pin approval. The
+[cutover record](CICD_POLICY_TRANSITION.md) preserves the one-time procedure;
+routine releases use the process below.
 
 The notifications pipeline is installed and enabled. Its first alias migration
 and restricted application-role qualification completed during the authorized
@@ -30,7 +29,7 @@ With automatic mode disabled, code changes reach the infrastructure approval gat
 Approval never bypasses a stale baseline, checksum
 failure, drift, or incompatibility.
 
-After cutover, the owner's review before merging main is the trust boundary,
+The owner's review before merging main is the trust boundary,
 including deployment tooling. There is no second App/pin approval. This trusts
 merged code; it is not independent protection against malicious merged tooling.
 Main-only environments, no administrator bypass, exact infrastructure owner review,

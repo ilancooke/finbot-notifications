@@ -1,18 +1,22 @@
 # Owner-reviewed-main policy transition
 
-Status: **Step 1 prepared locally; Step 2 not started**. The running notification
-service and installed Phase 4 pipeline are unchanged. The live environments still
-require Deploy Guard and the old proof. Do not publish this checkout with delivery
-enabled: its authorization validator deliberately rejects the old proof.
+Status: **notifications owner-reviewed-main cutover installed and enabled**.
+All three notifications App rules are removed. New immutable schema-2 proof and
+matching bindings are installed; the original actual qualification and historical
+proof remain preserved. Main-push application acceptance
+[52219690503](https://github.com/ilancooke/finbot-notifications/actions/runs/52219690503)
+passed without App or manual approval, preserving settings and both enabled
+triggers. Earnings/filings and the App host retain their existing policy/resources.
+Do not rerun the transition helper as part of routine delivery.
 
-After cutover, the owner reviews and merges changes to main and watches CI/CD.
+The owner reviews and merges changes to main and watches CI/CD.
 Tooling filenames do not cause a second approval. Actual supported AWS/settings
 changes still require a private plan and exactly the infrastructure owner reviewer.
 Unknown resources/properties or unsupported migrations block before apply. This
 trusts merged code, including deployment code; it does not independently protect
 against malicious merged tooling or a trusted administrator.
 
-## Prepared changes
+## Implemented changes
 
 - `scripts/authorization.py` requires schema 2 and policy `owner-reviewed-main-v1`.
   The proof and each evidence reference use exact private S3 key/version/SHA256.
@@ -27,7 +31,7 @@ against malicious merged tooling or a trusted administrator.
   enabled by ordinary infrastructure approval.
 - Existing OIDC/main-only/no-bypass/exact infrastructure reviewer, artifact/health/
   drift/current-main/stale-plan checks, serialized handoffs and compatible rollback
-  remain. Source/runtime code, IAM grants, infrastructure definitions and business
+  remain. Runtime behavior, IAM grants, infrastructure definitions and business
   configuration are unchanged. Neither trigger nor dispatch history is migrated.
 - Setup payloads/examples and one-time qualification evidence use the new policy;
   examples still have automatic mode off and no affirmative checks. Qualification
@@ -35,10 +39,11 @@ against malicious merged tooling or a trusted administrator.
 
 ## Step 2 — authorized live cutover checklist
 
-Execute only after the owner requests Step 2 and the exact local diff has passed
-the required checks. Handle notifications only; leave earnings/filings and the App
-host/installation intact. Re-read workspace handoff and current GitHub/AWS state;
-the Phase 4 and Step 0 values are dated evidence, not assumptions.
+The following records the authorized one-time Step 2 procedure. Routine releases
+do not repeat it. Any future policy transition needs a fresh reviewed baseline and
+explicit authorization. Handle notifications only; leave earnings/filings and the
+App host/installation intact. Re-read current GitHub/AWS state; the Phase 4 and
+Step 0 values are dated evidence, not assumptions.
 
 1. Revalidate main, the healthy runtime and current successful receipt. Privately
    save current environment rules, branches, OIDC, flag, secret metadata and the

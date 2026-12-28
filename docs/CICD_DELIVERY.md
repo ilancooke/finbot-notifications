@@ -1,17 +1,15 @@
 # Delivery implementation and installation boundary
 
-**Simplification status: locally prepared, not yet cut over.** This checkout uses
-schema-2 `owner-reviewed-main-v1` authorization. Live Phase 4 remains on its old
-App-dependent proof until the separately authorized
-[policy transition](CICD_POLICY_TRANSITION.md). Close delivery before publication;
-an old proof intentionally cannot authorize this checkout. No resource/IAM grant
-change is required. Earnings and filings retain their current App policy.
+**Simplification status: installed and enabled.** Notifications uses schema-2
+`owner-reviewed-main-v1` authorization and no custom deployment-protection rule.
+The [policy transition record](CICD_POLICY_TRANSITION.md) preserves the controlled
+cutover procedure. No deployment IAM grant or runtime setting changed. Earnings
+and filings retain their existing App policy until their separate cutovers.
 
 Phase 4 installation, alias migration and actual restricted-role qualification
 are complete. Automatic application delivery is enabled: push main and watch CI.
 Supported infrastructure/settings changes retain owner approval. The installed
-Phase 4 pipeline still requires independent tooling review. After the prepared
-cutover, owner review before merging main replaces that App/pin step. Main-only
+Phase 4 App/pin step has been replaced by owner review before merging main. Main-only
 environments retain disabled administrator bypass and exact infrastructure review.
 
 Phase 0 observed the original unversioned pilot; Phase 1 prepared the replacement.
@@ -164,8 +162,8 @@ GitHub OIDC customization before enabling access.
 
 ## Installed notifications rollout
 
-Phase 4 installed the access/archive stack, protected GitHub environments and
-independent deployment-protection App. The alias migration and restricted
+Phase 4 originally installed the access/archive stack, protected GitHub environments
+and independent deployment-protection App. The alias migration and restricted
 application-role qualification succeeded, preserving pilot settings. Automatic
 application bindings now reference immutable private permission evidence; the
 repository delivery flag controls whether new delivery jobs start. Installation
@@ -177,6 +175,15 @@ and normal main-push acceptance
 passed. The acceptance used the application route without manual approval and
 preserved pilot settings and enabled consumption. Private receipts retain detailed
 proof; the repository flag `NOTIFICATIONS_DELIVERY_ENABLED` is enabled.
+
+The simplification cutover removed only notifications' three App rules and installed
+new immutable policy evidence bound to the unchanged actual permission fingerprint
+and original qualification. Main-only restrictions, disabled administrator bypass
+and exactly the infrastructure owner reviewer remain. Normal main-push acceptance
+[52219690503](https://github.com/ilancooke/finbot-notifications/actions/runs/52219690503)
+passed on the automatic application route without an App or manual approval. The
+new alias version and exact tested ZIP were verified with original settings and
+both enabled triggers preserved. Other packages and the App host remain unchanged.
 
 The one-time **Qualify restricted application delivery** workflow requires an
 owner gate and refuses to run with automatic mode enabled. It uses the same
@@ -277,7 +284,7 @@ verification in each job. The automatic permission proof also requires
 The example proof contains no affirmative checks.
 
 The original Phase 4 App installation/pin tests are historical prerequisites, not
-the activation procedure for this checkout. After the authorized cutover, require
+the activation procedure for this checkout. Installed schema-2 delivery requires
 the configured owner reviewer only for supported infrastructure changes, main only,
 no admin bypass. The classifier compares resources/settings rather than tooling
 filenames; unknown resources/properties and unsupported migrations block before
