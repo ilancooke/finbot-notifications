@@ -1,9 +1,22 @@
 # Delivery implementation and installation boundary
 
-Phase 0 observed the existing unversioned pilot on 2026-12-26 America/Phoenix.
-Phase 1 implements local workflows, tooling, access resources and offline tests.
-**Live installation/activation has not occurred.** The original phase-0 setup
-specification remains a historical proposal, not standing cloud authorization.
+**Simplification status: locally prepared, not yet cut over.** This checkout uses
+schema-2 `owner-reviewed-main-v1` authorization. Live Phase 4 remains on its old
+App-dependent proof until the separately authorized
+[policy transition](CICD_POLICY_TRANSITION.md). Close delivery before publication;
+an old proof intentionally cannot authorize this checkout. No resource/IAM grant
+change is required. Earnings and filings retain their current App policy.
+
+Phase 4 installation, alias migration and actual restricted-role qualification
+are complete. Automatic application delivery is enabled: push main and watch CI.
+Supported infrastructure/settings changes retain owner approval. The installed
+Phase 4 pipeline still requires independent tooling review. After the prepared
+cutover, owner review before merging main replaces that App/pin step. Main-only
+environments retain disabled administrator bypass and exact infrastructure review.
+
+Phase 0 observed the original unversioned pilot; Phase 1 prepared the replacement.
+The setup procedures below describe one-time installation or a fresh installation,
+not steps to repeat for routine releases. Example bindings safely default off.
 
 ## What is implemented
 
@@ -47,14 +60,15 @@ role trust. Its capability contract intentionally excludes subscription creation
 message sending, business data writes, destructive storage operations and arbitrary
 new infrastructure. Larger changes need a separately reviewed setup migration.
 
-A crucial open rollout check remains: AWS documents that updating a Lambda function
-through CloudFormation can call both configuration and code APIs. The ordinary
-executor continues to deny `UpdateFunctionConfiguration`. `automatic_application_enabled`
-defaults false, routing even code-only changes to the reviewer. Before setting it
-true, the installer must prove an actual successful code-only provider request path
-with the restricted executor, as well as the negative access cases. If the provider
-requires configuration authority, retain the reviewer and revise the design; never
-add it to the routine role or claim automation is enforced based on offline assertions.
+AWS documents that updating a Lambda function through CloudFormation can call both
+configuration and code APIs. Phase 4 proved actual code-only success through the
+restricted executor and exercised the required permission denials. The ordinary
+executor still denies `UpdateFunctionConfiguration`; its authority was not broadened.
+Installed bindings enable automatic mode with immutable qualification evidence.
+Fresh setup bindings default false until this proof is established. If a later
+provider/access change invalidates that path, block automatic releases and requalify;
+do not add configuration authority to the routine executor or substitute offline
+assertions for effective permission evidence.
 See [Lambda CloudFormation behavior](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lambda-function.html),
 [stack service-role reuse](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html)
 and [CloudFormation authorization keys](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudformation.html).
@@ -114,7 +128,8 @@ The output directory must be new. It and all children are owner-only. It contain
 an offline access-stack assembly, environment API payloads, initial disabled
 bindings and a review requirements manifest. Keep production values/templates and
 failure output private. CI runs the same preparation with `--example` only. Do not
-run `cdk deploy` or apply those API payloads under phase-1 authorization.
+apply generated assets as part of a routine application release. A fresh or changed
+access installation requires separately reviewed administrator execution.
 
 The authorized installation must review/apply this access stack separately, attach
 the runtime maximum boundary, install main-only environments with infrastructure
@@ -155,7 +170,13 @@ application-role qualification succeeded, preserving pilot settings. Automatic
 application bindings now reference immutable private permission evidence; the
 repository delivery flag controls whether new delivery jobs start. Installation
 examples below remain safe defaults, not the current live activation record.
-Private receipts and the workspace Phase 4 checkpoint contain rollout evidence.
+Actual qualification
+[52175754012](https://github.com/ilancooke/finbot-notifications/actions/runs/52175754012)
+and normal main-push acceptance
+[52176235717](https://github.com/ilancooke/finbot-notifications/actions/runs/52176235717)
+passed. The acceptance used the application route without manual approval and
+preserved pilot settings and enabled consumption. Private receipts retain detailed
+proof; the repository flag `NOTIFICATIONS_DELIVERY_ENABLED` is enabled.
 
 The one-time **Qualify restricted application delivery** workflow requires an
 owner gate and refuses to run with automatic mode enabled. It uses the same
@@ -185,9 +206,13 @@ manifests instead mark `artifact_origin=ci-build`.
 
 For automatic mode, an authorized installer writes an immutable private
 `authorization/...` proof object; delivery roles cannot write that prefix. Bindings
-must name its exact key, object version and SHA256. Its JSON fields are `stack`,
-`account`, `application_executor_arn`, `access_sha256`, and `checks`. Every check
-listed in `scripts/release_aws.py:PROOF_CHECKS` must be true with retained installation
+must name its exact key, object version and SHA256. This checkout requires
+`schema_version=2`, `deployment_policy=owner-reviewed-main-v1`, exact `stack`,
+`account`, `application_executor_arn`, `access_sha256`, original `qualification_release`
+and `source_commit`, `checks`, and separately pinned `qualification_evidence` and
+`policy_evidence` references. `scripts/authorization.py` validates the actual
+qualification and the new gate/provider-path record. Every check in `PROOF_CHECKS`
+must be true with retained installation
 evidence: genuine restricted application success, omitted/privileged executor denied,
 IAM/configuration/change-set/bootstrap/other-stack denied, exact provider path
 verified, seed verified and GitHub gates verified. `access_sha256` is produced by
@@ -247,19 +272,19 @@ comparison still checks stack identity, executor, application, configuration,
 permissions and trigger or service state. Active updates, failed rollbacks and
 incompatible releases block. Keep runtime health checks and access fingerprint
 verification in each job. The automatic permission proof also requires
-`pointer_scope_verified` and `independent_workflow_protection`. The example
-proof contains no affirmative checks.
+`pointer_scope_verified`. Schema-2 checks must not contain
+`independent_workflow_protection`; old immutable proofs remain historical evidence.
+The example proof contains no affirmative checks.
 
-Before activation, install the independent GitHub App protection rule documented
-in the workspace delivery guide on all three production environments. Pin its
-approved revision outside this repository. Demonstrate that changing a workflow,
-deployment script, infrastructure definition or tool pin fails without independent
-review. Require exactly the configured owner reviewer for infrastructure, main
-only, no admin bypass. Recheck installation permissions periodically and after
-changes. Keep delivery disabled until the external rule and both positive and
-negative permission tests pass. Direct scoped CloudFormation updates preserve
-the executor restriction. Review the private candidate diff for replacement
-risk before approving.
+The original Phase 4 App installation/pin tests are historical prerequisites, not
+the activation procedure for this checkout. After the authorized cutover, require
+the configured owner reviewer only for supported infrastructure changes, main only,
+no admin bypass. The classifier compares resources/settings rather than tooling
+filenames; unknown resources/properties and unsupported migrations block before
+apply. Keep delivery disabled until schema-2 proof, unchanged actual permissions,
+new gate settings and exact hosted checks agree. Recheck permissions periodically
+and after changes. Direct scoped CloudFormation updates preserve executor bounds.
+Review the private candidate diff before approving actual infrastructure changes.
 
 The initial snapshot permits the standard resolved CDK BootstrapVersion only
 with the known parameter definition, path and supported numeric value. Delivery

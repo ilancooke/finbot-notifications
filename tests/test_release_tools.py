@@ -138,24 +138,26 @@ def test_code_only_noop_review_unknown_and_disabled_access(target):
     assert classify(target, target, access_verified=True) == ("noop", "unchanged")
     assert classify(target, updated, access_verified=True)[0] == "application"
     assert classify(target, updated, access_verified=False) == ("infrastructure", "application_access_unverified")
-    assert classify(target, updated, access_verified=True, tooling_changed=True)[0] == "infrastructure"
     for path in (("Runtime", "python3.14"), ("MemorySize", 512), ("Environment", {"Variables": {"CANARY": "private@example.test"}})):
         changed = deepcopy(updated)
         single(changed, "AWS::Lambda::Function")[1]["Properties"][path[0]] = path[1]
-        assert classify(target, changed, access_verified=True)[0] == "infrastructure"
+        if path[0] == "Environment":
+            with pytest.raises(Blocked, match="unknown_environment_migration"): classify(target, changed, access_verified=True)
+        else:
+            assert classify(target, changed, access_verified=True)[0] == "infrastructure"
     unknown = deepcopy(updated)
     unknown["Resources"]["Unknown"] = {"Type": "Custom::Unknown", "Properties": {"Canary": "private@example.test"}}
-    assert classify(target, unknown, access_verified=True)[0] == "infrastructure"
+    with pytest.raises(Blocked, match="resource_migration_required"): classify(target, unknown, access_verified=True)
     initial = deepcopy(target)
     del initial["Resources"][single(initial, "AWS::Lambda::Alias")[0]]
     del initial["Resources"][single(initial, "AWS::Lambda::Version")[0]]
     assert classify(initial, target, access_verified=True)[0] == "infrastructure"
     hidden = deepcopy(updated)
     single(hidden, "AWS::Lambda::Function")[1]["Properties"]["Environment"]["Variables"]["Metadata"] = "private-setting@example.test"
-    assert classify(target, hidden, access_verified=True)[0] == "infrastructure"
+    with pytest.raises(Blocked): classify(target, hidden, access_verified=True)
     hidden = deepcopy(updated)
     single(hidden, "AWS::Lambda::Function")[1]["Metadata"] = {"unknown-review-required": True}
-    assert classify(target, hidden, access_verified=True)[0] == "infrastructure"
+    with pytest.raises(Blocked): classify(target, hidden, access_verified=True)
 
 
 def test_versions_cannot_smuggle_scaling_or_routing_changes(target, artifact):
@@ -164,10 +166,32 @@ def test_versions_cannot_smuggle_scaling_or_routing_changes(target, artifact):
     single(changed, "AWS::Lambda::Version")[1]["Properties"]["CodeSha256"] = code_b64(artifact[1])
     with pytest.raises(Blocked, match="unsupported_version_configuration"):
         check_alias_template(changed, artifact[1])
-    assert classify(target, changed, access_verified=True)[0] == "infrastructure"
+    with pytest.raises(Blocked, match="unsupported_infrastructure_change"): classify(target, changed, access_verified=True)
     alias = deepcopy(target)
     single(alias, "AWS::Lambda::Alias")[1]["Properties"]["RoutingConfig"] = {"AdditionalVersionWeights": []}
-    assert classify(target, alias, access_verified=True)[0] == "infrastructure"
+    with pytest.raises(Blocked, match="unsupported_infrastructure_change"): classify(target, alias, access_verified=True)
+
+
+@pytest.mark.parametrize("kind,property,value", [
+    ("AWS::Lambda::Function", "Layers", ["arbitrary-layer"]),
+    ("AWS::IAM::Role", "AssumeRolePolicyDocument", {"Statement": []}),
+    ("AWS::Lambda::EventSourceMapping", "EventSourceArn", "other-queue"),
+    ("AWS::Logs::LogGroup", "RetentionInDays", 1),
+    ("AWS::DynamoDB::Table", "PointInTimeRecoverySpecification", {"PointInTimeRecoveryEnabled": False}),
+])
+def test_unknown_capabilities_and_destructive_settings_block_before_apply(target, kind, property, value):
+    changed = changed_code(target)
+    single(changed, kind)[1]["Properties"][property] = value
+    with pytest.raises(Blocked): classify(target, changed, access_verified=True)
+
+
+def test_mixed_code_and_supported_setting_requires_exact_infrastructure_review(target):
+    changed = changed_code(target)
+    worker = single(changed, "AWS::Lambda::Function")[1]["Properties"]
+    settings = json.loads(worker["Environment"]["Variables"]["NOTIFICATIONS_SETTINGS"])
+    settings["daily_limit"] += 1
+    worker["Environment"]["Variables"]["NOTIFICATIONS_SETTINGS"] = json.dumps(settings)
+    assert classify(target, changed, access_verified=True) == ("infrastructure", "reviewed_configuration")
 
 
 @pytest.mark.parametrize("kind,property,value", [("AWS::SNS::Subscription", "Endpoint", "other@example.test"),
@@ -199,7 +223,7 @@ def test_public_summary_and_failure_output_never_include_private_canaries(target
     changed = changed_code(target)
     single(changed, "AWS::Lambda::Function")[1]["Properties"]["Environment"] = {"Variables": {canary: canary}}
     changed["Resources"][canary] = {"Type": canary, "Properties": {canary: canary}}
-    text = public_summary("100-1", COMMIT, "infrastructure", "tooling_or_infrastructure") + change_summary(target, changed)
+    text = public_summary("100-1", COMMIT, "infrastructure", "reviewed_configuration") + change_summary(target, changed)
     assert canary not in text and "Environment" in text and "Unrecognized resource" in text
     def broken(argv):
         print(canary)
@@ -285,7 +309,6 @@ def application_plan(target, artifact, config):
 def apply_fake(monkeypatch, aws):
     monkeypatch.setenv("DELIVERY_ENVIRONMENT", "production")
     monkeypatch.setattr(release, "verify_github", lambda _: None)
-    monkeypatch.setattr(release, "tooling_changed", lambda *_: False)
     monkeypatch.setattr(release, "verify_health", lambda *_: None)
     return release.apply(aws, release="100-1", commit=COMMIT, candidate_version="plan-v1", expected_route="application")
 
@@ -314,7 +337,6 @@ def test_invalid_or_stale_plans_never_mutate_or_archive_success(application_plan
     if failure == "changed_settings": aws.settings["automatic_application_enabled"] = True
     if failure == "wrong_role": aws.bundle["route"] = "infrastructure"
     if failure == "superseded":
-        monkeypatch.setattr(release, "tooling_changed", lambda *_: False)
         monkeypatch.setattr(release, "verify_github", lambda _: (_ for _ in ()).throw(Blocked("superseded_main")))
         monkeypatch.setenv("DELIVERY_ENVIRONMENT", "production")
     if failure == "drift": aws.drift = lambda: (_ for _ in ()).throw(Blocked("unexplained_drift"))
@@ -334,6 +356,18 @@ def test_failed_handoff_never_creates_success_receipt(application_plan, monkeypa
     assert list(aws.writes) == ["releases/100-1/intent.json"]
 
 
+def test_infrastructure_approval_cannot_authorize_an_unknown_prepared_resource(application_plan, monkeypatch):
+    aws = application_plan
+    aws.bundle.update(route="infrastructure", reason="reviewed_configuration")
+    aws.bundle["target"] = deepcopy(aws.bundle["target"])
+    aws.bundle["target"]["Resources"]["Unexpected"] = dict(Type="Custom::Untrusted", Properties={})
+    monkeypatch.setenv("DELIVERY_ENVIRONMENT", "production-infrastructure")
+    monkeypatch.setattr(release, "verify_github", lambda _: None)
+    with pytest.raises(Blocked, match="resource_migration_required"):
+        release.apply(aws, release="100-1", commit=COMMIT, candidate_version="plan-v1", expected_route="infrastructure")
+    assert not aws.updated and not aws.writes
+
+
 def test_bindings_reject_shared_admin_or_wrong_target(config):
     bindings(config)
     for field, value in (("application_executor_arn", "arn:aws:iam::123456789012:role/cdk-admin"),
@@ -341,8 +375,8 @@ def test_bindings_reject_shared_admin_or_wrong_target(config):
         with pytest.raises(Blocked): bindings({**config, field: value})
 
 
-@pytest.mark.parametrize("access,tooling,route", [(True, False, "application"), (False, False, "infrastructure"), (True, True, "infrastructure")])
-def test_trusted_main_planner_uses_exact_ci_bytes_and_selects_one_path(application_plan, artifact, monkeypatch, tmp_path, access, tooling, route):
+@pytest.mark.parametrize("access,route", [(True, "application"), (False, "infrastructure")])
+def test_trusted_main_planner_uses_exact_ci_bytes_and_selects_one_path(application_plan, artifact, monkeypatch, tmp_path, access, route):
     aws = application_plan
     aws.proof = lambda: access
     directory = tmp_path / "tested"
@@ -353,7 +387,6 @@ def test_trusted_main_planner_uses_exact_ci_bytes_and_selects_one_path(applicati
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
     monkeypatch.setenv("NOTIFICATIONS_CONFIG_JSON", json.dumps({"account": aws.settings["account"], "region": aws.settings["region"], "stack_name": aws.settings["stack"]}))
     monkeypatch.setattr(release, "verify_github", lambda _: None)
-    monkeypatch.setattr(release, "tooling_changed", lambda *_: tooling)
     monkeypatch.setattr(release, "code_location", lambda client, content: aws.bundle["code"] if content == artifact[0] else pytest.fail("rebuild or wrong artifact"))
     calls = []
     def synthesize(work, supplied, config, location, *, baseline):
@@ -381,6 +414,44 @@ def test_pull_request_stale_main_and_bypassed_review_are_rejected(monkeypatch):
         return {"can_admins_bypass": True}
     monkeypatch.setattr(release, "github", metadata)
     with pytest.raises(Blocked, match="unsafe_environment"): release.verify_github(COMMIT)
+
+
+def test_docs_or_tooling_only_planning_compares_target_without_git_path_review(application_plan, artifact, monkeypatch, tmp_path):
+    aws = application_plan
+    aws.before = deepcopy(aws.after)
+    aws.before["latest"]["sha"] = code_b64(artifact[1])
+    aws.baseline_receipt = lambda state: dict(tooling_commit="b" * 40)
+    directory = tmp_path / "tested"
+    directory.mkdir()
+    (directory / "lambda.zip").write_bytes(artifact[0])
+    (directory / "asset-manifest.json").write_bytes(canonical(artifact[1]))
+    monkeypatch.setenv("GITHUB_RUN_ID", "100")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    monkeypatch.setenv("NOTIFICATIONS_CONFIG_JSON", json.dumps(dict(account=aws.settings["account"], region=aws.settings["region"], stack_name=aws.settings["stack"])))
+    monkeypatch.setattr(release, "verify_github", lambda commit: None)
+    monkeypatch.setattr(release.subprocess, "check_output", lambda *args, **kw: pytest.fail("filename/git review must not determine routing"))
+    monkeypatch.setattr(release, "code_location", lambda client, content: aws.bundle["code"])
+    monkeypatch.setattr(release, "synthesize", lambda *args, **kw: (aws.after["template"], b"private-assembly"))
+    bundle, _ = release.prepare(aws, release="100-1", commit=COMMIT, artifact=directory, directory=tmp_path)
+    assert (bundle["route"], bundle["reason"]) == ("noop", "unchanged")
+    assert not aws.updated
+
+
+@pytest.mark.parametrize("name", ["production-plan", "production"])
+def test_preflight_rejects_a_second_application_review_gate(name, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", release.REPOSITORY)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    def get(path):
+        if path == "git/ref/heads/main": return {"object": {"sha": COMMIT}}
+        if "deployment-branch-policies" in path:
+            return dict(total_count=1, branch_policies=[dict(name="main", type="branch")])
+        environment = path.split("/")[1]
+        return dict(can_admins_bypass=False, deployment_branch_policy=dict(protected_branches=False, custom_branch_policies=True),
+            protection_rules=[dict(type="required_reviewers", reviewers=[dict(type="User", reviewer=dict(id=8453151))])]
+                if environment in {name, "production-infrastructure"} else [])
+    monkeypatch.setattr(release, "github", get)
+    with pytest.raises(Blocked, match="unexpected_application_reviewer"): release.verify_github(COMMIT)
 
 
 def test_real_private_synth_uses_verified_zip_location_without_aws(tmp_path, artifact, config, monkeypatch):

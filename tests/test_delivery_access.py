@@ -118,6 +118,14 @@ def test_archive_is_retained_private_encrypted_versioned_and_create_only(access)
     assert any("aws:SecureTransport" in json.dumps(s.get("Condition", {})) for s in values)
 
 
+def test_no_delivery_identity_can_write_its_own_authorization(access):
+    for kind in ("plan", "application", "infrastructure"):
+        values = statements(access, "finbot-notifications-delivery-" + kind)
+        writes = [s for s in values if s["Effect"] == "Allow" and "s3:PutObject" in actions(s)]
+        assert writes and all("authorization" not in json.dumps(s["Resource"]) for s in writes)
+        assert all(any(prefix in json.dumps(s["Resource"]) for prefix in ("candidates/", "releases/", "current.json")) for s in writes)
+
+
 def test_one_setup_entrypoint_prepares_private_payloads_without_activation(tmp_path):
     setup = json.loads((ROOT / "infra/delivery/setup.example.json").read_text())
     destination = prepare(setup, tmp_path / "review")
@@ -126,4 +134,9 @@ def test_one_setup_entrypoint_prepares_private_payloads_without_activation(tmp_p
     bindings = json.loads((destination / "bindings.local.json").read_text())
     assert bindings["automatic_application_enabled"] is False and bindings["permissions_proof"] is None
     assert json.loads((destination / "review.local.json").read_text())["applied"] is False
+    proof = json.loads((destination / "permission-proof.example.json").read_text())
+    assert proof["schema_version"] == 2 and proof["deployment_policy"] == "owner-reviewed-main-v1"
+    assert all(v is False for v in proof["checks"].values())
+    assert "independent_workflow_protection" not in proof["checks"]
+    assert set(proof["qualification_evidence"]) == set(proof["policy_evidence"]) == {"key", "version_id", "sha256"}
     assert not any("AccessKey" in p.name for p in destination.rglob("*"))

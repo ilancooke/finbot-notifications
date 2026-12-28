@@ -25,7 +25,7 @@ from scripts.release_core import (Blocked, require, valid_release, verify_artifa
     classify, compatibility, rollback_template, reuse_identical_version, public_summary, change_summary, without_metadata, zip_entries)
 from scripts.release_aws import AWS, bindings, verify_health
 
-from scripts.service_release import SERVICE, RUNTIME_LOCK, VERIFIER, APPLICATION_TESTS
+from scripts.service_release import SERVICE, RUNTIME_LOCK, VERIFIER
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "ilancooke/finbot-" + SERVICE
@@ -60,17 +60,8 @@ def verify_github(commit):
         if name == "production-infrastructure":
             require(len(reviewers) == 1 and [(r["type"], r["reviewer"]["id"])
                     for r in reviewers[0]["reviewers"]] == [("User", 8453151)], "missing_infrastructure_reviewer")
-
-
-def tooling_changed(previous, current):
-    require(bool(re.fullmatch(r"[0-9a-f]{40}", previous)), "unknown_tooling_baseline")
-    subprocess.run(["git", "merge-base", "--is-ancestor", previous, current], cwd=ROOT, check=True, capture_output=True)
-    paths = subprocess.check_output(["git", "diff", "--name-only", previous, current], cwd=ROOT, text=True).splitlines()
-    def application_or_docs(path):
-        return (path.startswith("src/" + SOURCE + "/") or path in APPLICATION_TESTS or
-                path == RUNTIME_LOCK or path == "README.md" or
-                (path.startswith("docs/") and path.endswith(".md")))
-    return any(not application_or_docs(path) for path in paths)
+        else:
+            require(not reviewers, "unexpected_application_reviewer")
 
 
 def write_private(path, content):
@@ -162,8 +153,7 @@ def prepare(aws, *, release, commit, artifact, rollback=None, directory):
     check_alias_template(target, manifest)
     require(single(target, "AWS::Lambda::Function")[1]["Properties"]["Code"] == location, "wrong_template_asset")
     require(len(canonical(target)) <= 51200, "template_requires_new_transfer_design")
-    changed = tooling_changed(receipt["tooling_commit"], commit)
-    route, reason = classify(baseline["template"], target, tooling_changed=changed, access_verified=access)
+    route, reason = classify(baseline["template"], target, access_verified=access)
     # A no-op must also have identical actual code; it cannot mask unexpected runtime drift.
     if route == "noop":
         require(baseline["latest"]["sha"] == code_b64(manifest), "deployed_code_mismatch")
@@ -206,7 +196,7 @@ def apply(aws, *, release, commit, candidate_version, expected_route, recovery=F
     if mode == "current":
         return bundle
     route, reason = classify(before["template"], bundle["target"],
-        tooling_changed=tooling_changed(receipt["tooling_commit"], bundle["tooling_commit"]), access_verified=aws.proof())
+        access_verified=aws.proof())
     require((route, reason) == (expected_route, bundle["reason"]), "changed_plan_classification")
     verify_github(commit)
     if mode == "deploy":

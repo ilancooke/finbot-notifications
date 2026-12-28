@@ -1,5 +1,10 @@
 # finbot-notifications
 
+**CI/CD simplification: local preparation complete; live cutover pending.** The
+installed pipeline still uses Deploy Guard and its original authorization. This
+checkout prepares owner-reviewed-main delivery; publish it only during the
+[controlled policy cutover](docs/CICD_POLICY_TRANSITION.md) with delivery disabled.
+
 Production delivery is installed. Push to main for routine application changes;
 use GitHub Actions for infrastructure approvals, retries and compatible rollback.
 See [production delivery](docs/DEPLOYMENT.md), including
@@ -192,9 +197,12 @@ the console/logs/failure queues remain necessary if that email path is unhealthy
 
 The [delivery implementation and setup guide](docs/CICD_DELIVERY.md) describes
 the exact-artifact pipeline, private production plans, scoped roles and rollout
-prerequisites. Once installed, routine application pushes use Actions; reviewed
-infrastructure changes need one approval. Local commands below are engineering
-checks, not a routine production deployment sequence.
+prerequisites. The pipeline is installed and enabled: routine application pushes
+use Actions; supported infrastructure changes need owner approval. Changes to
+deployment tooling are accepted through owner review before merging after the
+prepared policy cutover. The currently installed pipeline still uses the old App
+gate until that cutover. Local
+commands below are engineering checks, not a routine production deployment sequence.
 
 Build the Linux x86-64/Python 3.13 dependency asset and offline assembly:
 

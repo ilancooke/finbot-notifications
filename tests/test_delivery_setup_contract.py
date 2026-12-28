@@ -62,7 +62,7 @@ def test_automatic_role_cannot_inherit_infrastructure_or_bootstrap_authority():
     else:
         assert application["execution_mode"] == "existing_singleton_handoff"
         assert {item["change"] for item in value["automatic_allowlist"]} == {"container_image_digest_only", "singleton_handoff_only"}
-    assert {"iam_or_resource_policies", "environment_or_operational_configuration", "consumption_or_recovery_state", "mixed_application_and_infrastructure", "unrecognized_change"} <= set(value["approval_required"])
+    assert {"iam_or_resource_policies", "environment_or_operational_configuration", "consumption_or_recovery_state", "mixed_application_and_infrastructure"} <= set(value["approval_required"])
     assert {"wrong_artifact_or_checksum", "changed_deployed_baseline", "unexplained_drift", "incompatible_rollback"} <= set(value["blocked_until_replanned"])
 
 
@@ -75,3 +75,11 @@ def test_setup_contains_no_real_account_or_recipient_values():
     assert value["roles"]["plan"]["production_operations"] == "read_only"
     assert value["private_output"]["raw_production_templates_public"] is False
     assert value["private_output"]["raw_config_or_diffs_public"] is False
+
+
+def test_owner_reviewed_main_policy_routes_by_target_not_tooling_paths():
+    value = specification()
+    assert value["deployment_policy"] == "owner-reviewed-main-v1"
+    assert value["authorization_schema_version"] == 2
+    assert "release_tooling_or_authorization_rules" not in value["approval_required"]
+    assert "unknown_or_unsupported_target_change" in value["blocked_until_replanned"]

@@ -15,6 +15,7 @@ from scripts.release import verify_github, PRIVATE_CONTEXT
 from scripts.release_aws import AWS, PROOF_CHECKS, verify_health
 from scripts.release_core import require, single, classify, compatibility, valid_release
 from scripts.service_release import SERVICE
+from scripts.authorization import POLICY
 
 
 def denied(call, *args, **kwargs):
@@ -80,7 +81,7 @@ def main():
             and object_.get("VersionId") not in (None,"null",""), "wrong_qualification_bytes")
     single(target,"AWS::Lambda::Function")[1]["Properties"]["Code"] = {
         "S3Bucket":aws.settings["archive_bucket"],"S3Key":key,"S3ObjectVersion":object_["VersionId"]}
-    require(classify(before["template"],target,access_verified=True,tooling_changed=False)[0] == "application",
+    require(classify(before["template"],target,access_verified=True)[0] == "application",
             "qualification_is_not_code_only")
     # Deployment tooling changes were explicitly reviewed in the preceding owner gate.
     verify_github(commit)
@@ -106,7 +107,7 @@ def main():
                 "deny_runtime_configuration","deny_execute_changeset","deny_bootstrap","deny_other_stack",
                 "exact_provider_path_verified","baseline_seed_verified","pointer_scope_verified"):
         checks[key]=True
-    aws.immutable(archive+"qualification.json",canonical(dict(checks=checks,access_sha256=aws.access_fingerprint(),
+    aws.immutable(archive+"qualification.json",canonical(dict(schema_version=2,deployment_policy=POLICY,checks=checks,access_sha256=aws.access_fingerprint(),
         source_commit=commit,release=identifier,operation="same_verified_bytes_code_location_update")))
     print("Scoped application update, unchanged settings and denial checks verified. Automatic mode remains disabled.")
 

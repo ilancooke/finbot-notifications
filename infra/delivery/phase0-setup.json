@@ -144,9 +144,7 @@
     "recipient_or_cutoff_or_limits",
     "consumption_or_recovery_state",
     "initial_activation",
-    "release_tooling_or_authorization_rules",
-    "mixed_application_and_infrastructure",
-    "unrecognized_change"
+    "mixed_application_and_infrastructure"
   ],
   "blocked_until_replanned": [
     "wrong_artifact_or_checksum",
@@ -155,7 +153,8 @@
     "changed_deployed_baseline",
     "unexplained_drift",
     "incompatible_rollback",
-    "unverified_permissions"
+    "unverified_permissions",
+    "unknown_or_unsupported_target_change"
   ],
   "private_output": {
     "raw_production_templates_public": false,
@@ -176,5 +175,7 @@
     "private_release_archive": "package_owned_versioned_encrypted_private_storage",
     "runtime_secret_or_recipient_values": "never_in_this_file",
     "github_environment_bodies": "reviewable_api_payloads_not_applied"
-  }
+  },
+  "deployment_policy": "owner-reviewed-main-v1",
+  "authorization_schema_version": 2
 }

@@ -17,9 +17,8 @@ from scripts.build_lambda import canonical, sha256
 from scripts.release_core import (Blocked, require, resources, single, compatibility, verify_artifact,
                                   check_alias_template, code_b64, valid_release)
 
-PROOF_CHECKS = ("independent_workflow_protection", "pointer_scope_verified", "application_success", "deny_missing_executor", "deny_privileged_executor", "deny_iam",
-                "deny_runtime_configuration", "deny_execute_changeset", "deny_bootstrap", "deny_other_stack",
-                "exact_provider_path_verified", "baseline_seed_verified", "github_gates_verified")
+from scripts.authorization import PROOF_CHECKS, read_evidence, validate_proof
+
 STABLE = {"CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"}
 CONFIG_KEYS = ("Runtime", "Role", "Handler", "Description", "Timeout", "MemorySize", "Environment", "VpcConfig",
                "DeadLetterConfig", "KMSKeyArn", "TracingConfig", "Layers", "FileSystemConfigs", "PackageType",
@@ -110,17 +109,10 @@ class AWS(History):
     def proof(self):
         if not self.settings["automatic_application_enabled"]:
             return False
-        reference = self.settings["permissions_proof"]
-        require(set(reference) == {"key", "version_id", "sha256"}
-                and reference["key"].startswith("authorization/") and reference["version_id"], "missing_permissions_proof")
-        raw = self.get(reference["key"], version=reference["version_id"])
-        require(sha256(raw) == reference["sha256"], "wrong_permissions_proof")
-        value = json.loads(raw)
-        require(value["stack"] == self.settings["stack"] and value["account"] == self.settings["account"]
-                and value["application_executor_arn"] == self.settings["application_executor_arn"], "wrong_permissions_proof")
-        require(all(value.get("checks", {}).get(key) is True for key in PROOF_CHECKS), "unverified_permissions")
-        require(value.get("access_sha256") == self.access_fingerprint(), "changed_effective_access")
-        return True
+        value = read_evidence(self.get, self.settings["permissions_proof"])
+        specification = json.loads((Path(__file__).resolve().parents[1] / "infra/delivery/phase0-setup.json").read_text())["github"]
+        return validate_proof(value, self.settings, self.get, self.access_fingerprint(),
+            repository=specification["repository"], subject_prefix=specification["oidc_subject_prefix"])
 
     def access_fingerprint(self):
         # One client per job. Apply checks again with fresh clients.

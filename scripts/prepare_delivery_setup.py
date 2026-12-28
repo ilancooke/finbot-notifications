@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def prepare(setup, output):
     from scripts.release_aws import PROOF_CHECKS, bindings
+    from scripts.authorization import POLICY
     names = {"account", "region", "stack", "archive_bucket", "worker_role_arn", "mapping_uuid", "legacy_asset_arn",
              "source_subscription_arn", "email_subscription_arn"}
     require(set(setup) == names, "invalid_setup")
@@ -41,7 +42,11 @@ def prepare(setup, output):
     environment = json.loads((ROOT / "infra/delivery/phase0-setup.json").read_text())["github"]
     (output / "github-environments.json").write_bytes(canonical(environment) + b"\n")
     (output / "permission-proof.example.json").write_bytes(canonical(dict(
-        account=value["account"], stack=value["stack"], application_executor_arn=value["application_executor_arn"],
+        schema_version=2, deployment_policy=POLICY, account=value["account"], stack=value["stack"],
+        application_executor_arn=value["application_executor_arn"], source_commit="REVIEW_ACTUAL_QUALIFICATION_COMMIT",
+        qualification_release="REVIEW_ACTUAL_QUALIFICATION_RELEASE",
+        qualification_evidence={"key": "authorization/qualification.json", "version_id": "REVIEW_VERSION", "sha256": "REVIEW_SHA256"},
+        policy_evidence={"key": "authorization/policy.json", "version_id": "REVIEW_VERSION", "sha256": "REVIEW_SHA256"},
         access_sha256="REVIEW_INSTALLED_ACCESS_FINGERPRINT", checks={key: False for key in PROOF_CHECKS})))
     (output / "bindings.local.json").write_bytes(canonical(value) + b"\n")
     (output / "review.local.json").write_bytes(canonical(dict(applied=False, delivery_enabled=False,

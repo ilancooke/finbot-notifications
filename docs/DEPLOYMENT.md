@@ -1,5 +1,11 @@
 # Production delivery
 
+**Transition status:** owner-reviewed-main delivery is prepared locally, not yet
+installed. The live Phase 4 pipeline still has Deploy Guard and old authorization.
+Follow [the one-time cutover](CICD_POLICY_TRANSITION.md) before publishing this
+checkout. The routine procedure below describes behavior after cutover; historical
+Phase 4 independent tooling approval applies until then.
+
 The notifications pipeline is installed and enabled. Its first alias migration
 and restricted application-role qualification completed during the authorized
 Phase 4 rollout. Existing pilot settings and enabled consumption were preserved.
@@ -10,7 +16,9 @@ The normal experience is:
 | Change | What you do | What Actions does |
 | --- | --- | --- |
 | Application code | Push to main, watch CI | Test, build/test one ZIP, plan, deploy, verify, retain it |
-| Infrastructure, settings, delivery tools, unknown change | Push, review the plan, approve the environment deployment | Apply exactly that plan, verify, retain evidence |
+| Supported infrastructure/settings changes | Merge, review the private plan, approve the environment deployment | Apply exactly that plan, verify, retain evidence |
+| Delivery tooling only | Review and merge | Compare the actual target; no extra approval merely for a tooling filename |
+| Unknown/unsupported target change | Arrange a separately reviewed migration | Block before apply; ordinary approval cannot authorize arbitrary resources |
 | Documentation only | Push | Validate and report no deployment when the actual target is unchanged |
 | Compatible application rollback | Run **Roll back application** on main; enter a successful release ID | Use current tools and the retained ZIP; preserve current settings |
 
@@ -22,11 +30,13 @@ With automatic mode disabled, code changes reach the infrastructure approval gat
 Approval never bypasses a stale baseline, checksum
 failure, drift, or incompatibility.
 
-The independent deployment-protection App checks deployment files against a
-separately administered approved revision before a protected job starts. Changes
-to workflows or delivery tooling need that independent review as well as the
-normal infrastructure approval. Routine source changes need no CLI commands.
-Do not disable the App to get a release through.
+After cutover, the owner's review before merging main is the trust boundary,
+including deployment tooling. There is no second App/pin approval. This trusts
+merged code; it is not independent protection against malicious merged tooling.
+Main-only environments, no administrator bypass, exact infrastructure owner review,
+restricted executors, immutable permissions evidence and drift/health checks remain.
+Routine releases need no CLI commands. Removing a gate alone is not the migration:
+the new tools and schema-2 authorization must be installed coherently first.
 
 To pause new deployment jobs, an administrator sets the repository variable
 `NOTIFICATIONS_DELIVERY_ENABLED=false`. This does not stop event consumption or
@@ -136,16 +146,18 @@ history or turn off checks to get a green run.
 ## One-time installation
 
 [Delivery setup](CICD_DELIVERY.md) describes the protected settings, role boundaries,
-archive seed, proof and review bundle. Installation and first alias migration are
-phase-4 rollout operations, not actions performed by phase 1. Routine releases need
-none of the workstation build/deployment commands from the historical runbook.
+archive seed, proof and review bundle. Phase 4 installation, first alias migration
+and actual restricted-role qualification are complete. Automatic application
+release was verified without manual approval. Do not rerun installation, seeding or
+qualification for normal changes; use the release path above. Fresh installations
+or changes to delivery access require a separately reviewed administrator operation.
 
 ## Release retry and evidence repair
 
-After installation, use **Re-run failed jobs** for a temporary failure. The
-original build and prepared plan keep their own IDs. For a fresh plan, open
-**Actions → delivery.yml → Run workflow** on main and supply only `ci_run` from
-the current main push. If the latest actual validation failed or its artifact
+Use **Re-run failed jobs** for a temporary failure. The original build and
+prepared plan keep their own IDs. For a fresh plan, open
+**Actions → Production delivery coordinator → Run workflow** (`delivery.yml`) on main.
+Supply only `ci_run` from the current main push. If the latest actual validation failed or its artifact
 expired, rerun all CI jobs on current main. A changed plan needs fresh review.
 
 When AWS completes a rollback and the prior configuration, permissions and
