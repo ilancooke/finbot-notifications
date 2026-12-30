@@ -1,15 +1,5 @@
 # finbot-notifications
 
-**Owner-reviewed-main delivery is installed.** Review and merge to main, then
-watch CI/CD. Notifications no longer uses Deploy Guard or a second tooling-pin
-approval. Actual supported infrastructure/settings changes retain owner approval.
-See the [policy cutover record](docs/CICD_POLICY_TRANSITION.md).
-
-Production delivery is installed. Push to main for routine application changes;
-use GitHub Actions for infrastructure approvals, retries and compatible rollback.
-See [production delivery](docs/DEPLOYMENT.md), including
-[retry and recovery](docs/DEPLOYMENT.md#release-retry-and-evidence-repair).
-
 Personal email alerts for accepted `earnings.extracted` 1.0 events. This is an
 independent consumer with its own deployment and history. It does not acquire
 filings, run extraction, import sibling packages or modify upstream resources.
@@ -193,44 +183,12 @@ CloudWatch alarms cover uncertain/failed/recovery outcomes, input age, function
 errors and the three failure queues. They use the same confirmed email topic;
 the console/logs/failure queues remain necessary if that email path is unhealthy.
 
-## Infrastructure build and deployment review
-
-The [delivery implementation and setup guide](docs/CICD_DELIVERY.md) describes
-the exact-artifact pipeline, private production plans, scoped roles and rollout
-prerequisites. The pipeline is installed and enabled: routine application pushes
-use Actions; supported infrastructure changes need owner approval. Changes to
-deployment tooling are accepted through owner review before merging. The planner
-classifies the actual target; unknown/unsupported changes block. Local
-commands below are engineering checks, not a routine production deployment sequence.
-
-Build the Linux x86-64/Python 3.13 dependency asset and offline assembly:
-
-```bash
-.venv/bin/python scripts/build_lambda.py
-JSII_RUNTIME_PACKAGE_CACHE=/tmp/finbot-notifications-jsii \
-  CDK_DISABLE_CLI_TELEMETRY=1 npm run synth
-```
-
-The build downloads pinned wheels and writes only ignored `build/` and `cdk.out/`
-artifacts. It makes no AWS API calls. CDK constructs no producer stack references
-or lookups; the existing source ARN is explicit. Review the asset manifest,
-template and `docs/DEPLOYMENT.md` before any cloud mutation.
-
-Local production synth/diff output contains the recipient and AWS account. Keep
-`cdk.out/`, `build/` and production review artifacts private; do not upload them
-to public GitHub artifacts/releases. Source archives and wheels exclude the
-private production config even when it exists locally.
-
-The pilot is already installed. Preserve its current subscription, cutoff,
-preferences and consumption state during delivery migration. The
-[historical first-installation checklist](docs/INITIAL_PILOT_HISTORY.md) is retained
-for provenance; do not repeat its subscription/activation steps for a code release.
-Local tests, packaging and preview send no email.
-
 ## Deployment
 
-Production deployment targets AWS. Local development and checks use the Python
-commands in this README; no local Docker or homelab deployment is supported.
+Use the [deployment runbook](docs/DEPLOYMENT.md) for infrastructure checks,
+production releases, approvals and recovery. Preserve the existing subscription,
+cutoff, preferences and consumption state. A routine release never requires a
+test email or subscription reset.
 
 ## Contract provenance
 

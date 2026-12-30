@@ -2,15 +2,8 @@
 
 **Owner-reviewed-main delivery is installed and enabled.** Notifications uses
 schema-2 authorization and no Deploy Guard rule or tooling-pin approval. The
-[cutover record](CICD_POLICY_TRANSITION.md) preserves the one-time procedure;
+[cutover record](https://github.com/ilancooke/finbot-notifications/blob/40a7233f2c17be35c53665ed7df31dab0fd6be89/docs/CICD_POLICY_TRANSITION.md) preserves the one-time procedure;
 routine releases use the process below.
-
-The notifications pipeline is installed and enabled. Its first alias migration
-and restricted application-role qualification completed during the authorized
-Phase 4 rollout. Existing pilot settings and enabled consumption were preserved.
-Fresh installations still default off and require separate rollout authorization.
-
-The normal experience is:
 
 | Change | What you do | What Actions does |
 | --- | --- | --- |
@@ -84,17 +77,14 @@ unchanged. Superseded or changed plans stop rather than silently replanning unde
 an old approval. Retry failed jobs for an unchanged plan. Prepare a fresh plan
 when the commit or baseline has changed.
 
-## Alias migration and verification
+## Alias and verification
 
-The first release adds a retained published version and a `production` alias,
-changes the existing SQS mapping's function target to that alias and moves the
-existing recovery rule's target/permission to the alias. This is a reviewed
-infrastructure migration. The function, worker role, mapping, DynamoDB table,
-queues and both SNS subscriptions retain their logical IDs. It creates no new
-subscription or confirmation email. Preserve the exact private production config,
-including recipient, preferences, limits, fixed cutoff and consumption state.
+The SQS mapping and scheduled recovery rule both target the `production` alias.
+Preserve the worker role, mapping, table, queues and both SNS subscriptions.
+Routine releases require no confirmation email. Keep the private recipient,
+preferences, limits, cutoff and consumption settings intact.
 
-Later application releases may change only function Code, a retained version and
+Application releases may change only function Code, a retained version and
 the existing alias's version target. Recipient, cutoff, settings, runtime, role,
 permissions, triggers and consumption changes require review. Subscription changes,
 storage identity/schema changes, retention reductions and protected resource
@@ -134,7 +124,7 @@ No old full stack is replayed and no storage rollback, queue redrive, event repl
 record deletion or uncertain-outcome resend is performed. An ambiguous SNS outcome
 still needs human review of the saved dispatch and inbox evidence. See the README
 for the existing bounded recovery semantics. The original initial-pilot deployment
-checklist remains in [INITIAL_PILOT_HISTORY.md](INITIAL_PILOT_HISTORY.md) as history.
+checklist remains in [INITIAL_PILOT_HISTORY.md](https://github.com/ilancooke/finbot-notifications/blob/40a7233f2c17be35c53665ed7df31dab0fd6be89/docs/INITIAL_PILOT_HISTORY.md) as history.
 
 ## Failed or interrupted release
 
@@ -149,14 +139,11 @@ subsequent releases block on an unstable or unrecognized baseline. Inspect and
 reconcile it under a separately authorized recovery before retrying. Do not delete
 history or turn off checks to get a green run.
 
-## One-time installation
+## Installation
 
-[Delivery setup](CICD_DELIVERY.md) describes the protected settings, role boundaries,
-archive seed, proof and review bundle. Phase 4 installation, first alias migration
-and actual restricted-role qualification are complete. Automatic application
-release was verified without manual approval. Do not rerun installation, seeding or
-qualification for normal changes; use the release path above. Fresh installations
-or changes to delivery access require a separately reviewed administrator operation.
+Installation is complete. New environments or changes to delivery access require
+separate administrative review. Do not rerun setup, seed or qualification for
+routine releases. See [historical records](#historical-records) for the original review.
 
 ## Release retry and evidence repair
 
@@ -177,4 +164,73 @@ the runtime. Wrong settings, changed permissions, unknown releases or uncertain
 health require investigation. Never use repair to adopt unexplained changes.
 
 Rollback remains a separate action for restoring compatible retained code.
-See [release controls](CICD_DELIVERY.md#phase-35-release-controls).
+
+## Protected deployment settings
+
+| Scope | Setting | Purpose |
+| --- | --- | --- |
+| Repository variable | `NOTIFICATIONS_DELIVERY_ENABLED` | Missing/false disables all delivery and rollback jobs |
+| Each production environment variable | `AWS_REGION` | Explicit installation region |
+| `production-plan` secret | `NOTIFICATIONS_PLAN_ROLE_ARN` | Planning OIDC identity |
+| `production-plan` secret | `NOTIFICATIONS_CONFIG_JSON` | Exact current private runtime configuration, including consumption |
+| All three environments secret | `NOTIFICATIONS_DELIVERY_BINDINGS` | Same protected bindings JSON from the reviewed setup |
+| `production` secret | `NOTIFICATIONS_APPLY_ROLE_ARN` | Restricted application OIDC role |
+| `production-infrastructure` secret | `NOTIFICATIONS_APPLY_ROLE_ARN` | Distinct reviewed infrastructure OIDC role |
+
+Bindings include target/account/archive, exact executor/runtime role ARNs, verified
+seed release ID, automatic-mode flag and optional immutable permissions-proof
+reference. They contain no recipient or provider credentials. Production config
+exists only in protected planning and temporary private files; apply reads the
+version-pinned private plan without receiving settings separately. Pull requests
+get neither production environment nor OIDC permission. Custom immutable repository
+subjects are the phase-0 verified values; installation must recheck the actual
+GitHub OIDC customization before enabling access.
+
+## Release controls
+
+The seed creates a versioned `current.json` pointing to its verified receipt.
+Planning reads the pointer and checks the receipt checksum and live signature
+without listing historical releases. Only deployment roles can advance this
+key with the previously observed ETag and `If-Match`. The planner cannot.
+Immutable objects keep conditional creation, encryption and retention.
+An intent binds the candidate version and prior pointer before mutation.
+The verified receipt closes the evidence bundle before the pointer advances.
+A retry accepts existing evidence only when its bytes match.
+
+A completed rollback may change timestamps and revision tokens. The recovery
+comparison still checks stack identity, executor, application, configuration,
+permissions and trigger or service state. Active updates, failed rollbacks and
+incompatible releases block. Keep runtime health checks and access fingerprint
+verification in each job. The automatic permission proof also requires
+`pointer_scope_verified`. Schema-2 checks must not contain
+`independent_workflow_protection`; old immutable proofs remain historical evidence.
+The example proof contains no affirmative checks.
+
+## Infrastructure validation
+
+Use the synthetic example configuration for local validation. Review the private
+production plan in Actions for any supported infrastructure changes.
+
+Build the Linux x86-64/Python 3.13 dependency asset and offline assembly:
+
+```bash
+.venv/bin/python scripts/build_lambda.py
+JSII_RUNTIME_PACKAGE_CACHE=/tmp/finbot-notifications-jsii \
+  CDK_DISABLE_CLI_TELEMETRY=1 npm run synth
+```
+
+The build downloads pinned wheels and writes only ignored `build/` and `cdk.out/`
+artifacts. It makes no AWS API calls. CDK constructs no producer stack references
+or lookups; the existing source ARN is explicit. Review the asset manifest,
+template and `docs/DEPLOYMENT.md` before any cloud mutation.
+
+Local production synth/diff output contains the recipient and AWS account. Keep
+`cdk.out/`, `build/` and production review artifacts private; do not upload them
+to public GitHub artifacts/releases. Source archives and wheels exclude the
+private production config even when it exists locally.
+
+## Historical records
+
+For audit only. Do not replay installation or migration steps. The original files are available at commit `40a7233f` via `git show 40a7233f:docs/FILE.md`.
+
+[CI/CD Policy Transition](https://github.com/ilancooke/finbot-notifications/blob/40a7233f2c17be35c53665ed7df31dab0fd6be89/docs/CICD_POLICY_TRANSITION.md) · [Initial Pilot History](https://github.com/ilancooke/finbot-notifications/blob/40a7233f2c17be35c53665ed7df31dab0fd6be89/docs/INITIAL_PILOT_HISTORY.md) · [Validation](https://github.com/ilancooke/finbot-notifications/blob/40a7233f2c17be35c53665ed7df31dab0fd6be89/docs/VALIDATION.md) · [CI/CD Delivery](https://github.com/ilancooke/finbot-notifications/blob/40a7233f2c17be35c53665ed7df31dab0fd6be89/docs/CICD_DELIVERY.md)
