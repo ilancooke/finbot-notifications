@@ -1,4 +1,5 @@
 {
   "app": ".venv/bin/python -m infra.cdk.app",
+  "versionReporting": false,
   "context": {"@aws-cdk/core:checkSecretUsage": true}
 }

@@ -1,13 +1,12 @@
 include AGENTS.md cdk.json package.json package-lock.json
 include requirements-runtime.lock requirements-dev.lock
-recursive-include examples *.json
+recursive-include examples *.json *.md
 recursive-include docs *.md
 recursive-include infra *.py
 include infra/cdk/config.example.json
-include infra/delivery/phase0-setup.json infra/delivery/setup.example.json infra/delivery/sdk-actions.json
 exclude infra/cdk/config.prod.json
 global-exclude *.local.json
 recursive-include scripts *.py
 recursive-include tests *.py
-include tests/pre_alias_logical_ids.json
+include tests/kept_logical_ids.json
 global-exclude __pycache__ *.pyc

@@ -1,0 +1,21 @@
+{
+  "event_type": "briefing.finished",
+  "schema_version": "1.0",
+  "event_id": "briefing/0000000002-27-000003/3333333333333333333333333333333333333333333333333333333333333333",
+  "created_at": "2027-01-28T22:01:00.000000Z",
+  "status": "failed",
+  "reason": "run_failed",
+  "agent_version": "2",
+  "classifier_version": "2",
+  "filing": {
+    "filing_id": "0000000002-27-000003",
+    "snapshot_id": "3333333333333333333333333333333333333333333333333333333333333333",
+    "cik": "0000000001",
+    "ticker": "XYZ",
+    "company_name": "Example & Co",
+    "filed_at": "2027-01-28T21:55:00.000000Z"
+  },
+  "filing_url": "https://www.sec.gov/Archives/edgar/data/1/000000000227000003/0000000002-27-000003-index.html",
+  "run_uri": null,
+  "report": null
+}

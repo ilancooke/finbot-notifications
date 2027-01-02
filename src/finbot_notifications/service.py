@@ -4,7 +4,7 @@ import json
 import logging
 import time
 
-from .config import timestamp, utc_text
+from .config import timestamp
 from .events import parse_event
 from .formatting import format_email
 from .store import Busy, Deferred, milliseconds
@@ -17,8 +17,8 @@ class SubscriptionPending(Exception):
 
 
 class NotificationService:
-    def __init__(self, store, publisher, settings, *, now=None, sleep=time.sleep):
-        self.store, self.publisher, self.settings = store, publisher, settings
+    def __init__(self, store, publisher, reports, settings, *, now=None, sleep=time.sleep):
+        self.store, self.publisher, self.reports, self.settings = store, publisher, reports, settings
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.sleep = sleep
 
@@ -27,14 +27,21 @@ class NotificationService:
         now = self.now()
         if timestamp(event["created_at"]) > now:
             raise ValueError("Future event timestamp")
-        decision = "send"
+        record = self.store.find(event, self.settings.recipient)
+        if record is None:
+            record = self._prepare(event, now)
+        return self.dispatch(record["pk"])
+
+    def _prepare(self, event, now):
+        """Save the finished email, or the reason not to send one, before anything is sent."""
+        decision, subject, body = "send", None, None
         if timestamp(event["created_at"]) < timestamp(self.settings.live_after):
             decision = "before_live_cutoff"
-        elif self.settings.tickers and event["issuer"]["ticker"] not in self.settings.tickers:
+        elif self.settings.tickers and event["filing"]["ticker"] not in self.settings.tickers:
             decision = "ticker_filtered"
-        subject, body = format_email(event, now)
-        record = self.store.stage(event, self.settings.recipient, subject, body, decision, now)
-        return self.dispatch(record["pk"])
+        else:
+            subject, body = format_email(event, self.reports.read(event) if event["status"] == "ready" else None)
+        return self.store.stage(event, self.settings.recipient, subject, body, decision, now)
 
     def dispatch(self, key):
         record, token = self.store.claim(key, self.now())
@@ -58,8 +65,7 @@ class NotificationService:
                         continue
                     self.store.defer(key, token, self.now(), exc.due, exc.reason)
                     return "deferred"
-            message_id = self.publisher.publish(record["subject"], record["message"] +
-                "\n\nSNS submission attempted: " + utc_text(self.now()))
+            message_id = self.publisher.publish(record["subject"], record["message"])
             self.store.published(key, token, self.now(), message_id)
             LOG.info("Notification accepted by SNS", extra={"notification_key": key, "outcome": "published", "sns_message_id": message_id})
             return "published"

@@ -28,18 +28,23 @@ def offline(monkeypatch):
 
 @pytest.fixture
 def event():
-    return json.loads((Path(__file__).parents[1] / "examples/earnings.extracted.json").read_text())
+    return json.loads((Path(__file__).parents[1] / "examples/ready.json").read_text("utf-8"))
+
+
+@pytest.fixture
+def report():
+    return (Path(__file__).parents[1] / "examples/briefing.md").read_text("utf-8")
 
 
 @pytest.fixture
 def settings():
     return Settings(account="123456789012", region="us-east-1", recipient="pilot@example.test",
-        source_topic_arn="arn:aws:sns:us-east-1:123456789012:earnings", live_after="2026-11-17T00:00:00Z")
+        source_topic_arn="arn:aws:sns:us-east-1:123456789012:briefings", report_bucket="briefings-example", live_after="2027-01-28T00:00:00Z")
 
 
 class Clock:
     def __init__(self):
-        self.value = datetime(2026, 11, 17, 22, tzinfo=timezone.utc)
+        self.value = datetime(2027, 1, 28, 22, 5, tzinfo=timezone.utc)
 
     def now(self):
         return self.value
@@ -82,6 +87,22 @@ class Mail:
             raise self.publish_error
         self.sent.append((subject, message))
         return "sns-test-message"
+
+
+class Reports:
+    def __init__(self, text):
+        self.text, self.reads, self.error = text, 0, None
+
+    def read(self, event):
+        self.reads += 1
+        if self.error:
+            raise self.error
+        return self.text
+
+
+@pytest.fixture
+def reports(report):
+    return Reports(report)
 
 
 @pytest.fixture

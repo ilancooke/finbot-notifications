@@ -1,36 +1,38 @@
 # finbot-notifications
 
-Personal email alerts for accepted `earnings.extracted` 1.0 events. This is an
-independent consumer with its own deployment and history. It does not acquire
-filings, run extraction, import sibling packages or modify upstream resources.
+Emails the user when Finbot finishes with an earnings filing: the report itself, or a short notice that the filing was
+skipped or failed. It listens for `briefing.finished` 1.0 events. It does not acquire filings, run a model, import
+sibling packages or change upstream resources.
 
-**Status: the personal pilot and preparation-v4 compatibility are deployed.**
-Fresh installations start with consumption and scheduled recovery disabled.
-The production alias migration and restricted application-role qualification
-are complete. Fresh delivery installations default off. See
-[production delivery](docs/DEPLOYMENT.md) for push, approval, pause and rollback.
-
-## Personal pilot
+It runs in AWS. Merging to `main` deploys it. See [deployment](docs/DEPLOYMENT.md).
 
 ```text
-finbot-earnings-prod-validated (existing SNS topic)
+briefing.finished (existing SNS topic)
   -> dedicated SQS subscription/queue
-  -> Lambda -> DynamoDB dispatch/outbox record
-  -> finbot-notifications-prod-email (new SNS topic)
+  -> Lambda -> reads the saved report from S3 -> DynamoDB dispatch/outbox record
+  -> finbot-notifications-prod-email (SNS topic)
   -> configured personal email address (confirmed subscription)
 ```
 
-All accepted events from covered tickers are eligible by default. Empty `tickers`
-means all; `["NVDA", "SBUX"]` limits future inputs to those symbols.
-Filtering does not expand upstream coverage.
-Recipient and preferences are configuration, not a public subscription service.
-The personal mail adapter refuses to publish if the alert topic has any other
-subscriber. Public/group subscription management is a later release.
+Events from all tickers are eligible by default. Empty `tickers` means all; `["NVDA", "SBUX"]` limits future inputs to
+those symbols. Recipient and preferences are configuration, not a public subscription service. The mail adapter
+refuses to publish if the email topic has any other subscriber.
 
-SNS supplies its own email envelope/footer. This service supplies a readable
-plain-text message and subject; no sender domain, SES identity or model call is
-needed. Values remain decimal strings. No estimates, surprise scores or share
-denomination conversions are inferred. Each email links to the SEC filing index.
+## The emails
+
+| Event `status` | Subject | Body |
+| --- | --- | --- |
+| `ready` | `INTC Q1 FY2026: Positive` | The saved report as plain text, with links to both releases |
+| `skipped` | `INTC: no report (no previous release)` | One sentence with the reason, and the SEC filing link |
+| `failed` | `INTC: report failed (run failed)` | The same |
+
+- **Words are never changed.** [`formatting.py`](src/finbot_notifications/formatting.py) only removes Markdown marks and
+  escapes, and writes links out. SNS sends plain text and adds its own footer.
+- **Only the worker's report is read.** It must be in the configured bucket, under the event's own filing, at most 64 KB,
+  and match the event's SHA-256. Only `https://www.sec.gov/` links made by the worker become links.
+- **If the report is missing or changed, nothing is sent.** The input is retried five times over about 30 minutes, then
+  reaches the failure queue, whose alarm emails the user.
+- **An unfamiliar report layout still sends,** with the subject `INTC: earnings report`.
 
 ## Local setup and checks
 
@@ -57,43 +59,29 @@ a temporary build backend without installing it into the test environment; do
 not rely on a pre-existing local copy. Build tooling is not in the Lambda runtime
 lock.
 
-Render the synthetic fixture without AWS access, sending or cutoff filtering:
+Preview an email without AWS access or sending. All values in `examples/` are made up:
 
 ```bash
-.venv/bin/python -m finbot_notifications preview examples/earnings.extracted.json
+.venv/bin/python -m finbot_notifications preview examples/ready.json --report examples/briefing.md
+.venv/bin/python -m finbot_notifications preview examples/skipped.json
 ```
-
-The example borrows a realistic filing/value layout but has synthetic event,
-snapshot and processing IDs. It is not a production replay or delivery test.
 
 ## Configuration and activation
 
-`infra/cdk/config.prod.json` is private local deployment configuration. It is
-excluded from Git and source distributions. The repository
-contains only `infra/cdk/config.example.json` with synthetic recipient/account
-values. To configure a fresh checkout:
-
-```bash
-cp infra/cdk/config.example.json infra/cdk/config.prod.json
-```
-
-Edit that ignored file with your recipient, AWS account, source topic ARN and
-activation cutoff. CDK defaults to this private file and fails if it is missing;
-it never silently deploys the example. `FINBOT_NOTIFICATIONS_CONFIG` explicitly
-selects another file. Public CI uses the example for offline synthesis and
-publishes only example-based artifacts. No real deployment values belong in
-committed docs, tests, GitHub logs or public artifacts.
+The real settings are in the private GitHub secret `NOTIFICATIONS_CONFIG_JSON`. The repository holds only
+`infra/cdk/config.example.json`, with a made-up address and account. Builds without the secret use the example, which cannot
+deploy anywhere real. Never put real values in committed docs, tests, logs or public artifacts.
 
 `live_after` is a
 fixed inclusive UTC cutoff applied to the event's `created_at`, not the filing's
 acceptance date. Retries of older events stay skipped. No history is scanned or
-replayed. A newly generated upstream reprocessing event is a new event and can
-qualify. Updating preferences/cutoff does not reopen recorded skipped events.
+replayed. If a skipped filing later gets more files, that is a new event and can send a second email. Updating preferences/cutoff does not reopen recorded skipped events.
 
 - `recipient`: approved personal email address.
-- `source_topic_arn`: existing earnings SNS topic, in the configured account/region.
+- `source_topic_arn`: the worker's `briefing.finished` SNS topic, in the configured account/region.
+- `report_bucket`: the worker's S3 bucket of saved reports. Access is read-only, and only to `briefing.md` files.
 - `tickers`: uppercase symbols, or `[]` for all covered tickers.
-- `daily_limit`: maximum alert Publish attempts per UTC day (default 100).
+- `daily_limit`: maximum alert Publish attempts per UTC day (default 50).
 - `max_attempts`: definite pre-publication failure limit (default 5).
 - `consumption_enabled`: enables both SQS consumption and scheduled recovery.
 
@@ -109,11 +97,11 @@ DynamoDB, not parquet. Any future durable dataset exports should use
 
 ## Dispatch, retries and cost bounds
 
-Each notification is keyed by recipient plus event ID. A canonical payload hash
-detects reuse of an event ID with changed contents. History has no TTL.
+Each notification is keyed by recipient plus event ID. History has no TTL. A report that is run again keeps its event
+ID, so the first email stands and the new report is not emailed.
 
-1. Validate schema, UTC chronology, source topic and queue; apply cutoff/watchlist.
-2. Persist the original event, formatted message and decision before dispatch.
+1. Validate schema, UTC chronology, source topic and queue. If the event already has a record, go to step 3.
+2. Apply cutoff/watchlist, read and check the report, then persist the event, finished email and decision.
 3. Acquire a conditional lease; check that the configured email is confirmed.
 4. Atomically reserve daily capacity, a one-second sending slot, and a fenced
    `sending` checkpoint in one DynamoDB transaction.
@@ -145,37 +133,19 @@ The pilot uses on-demand DynamoDB, a 256 MB/60-second Lambda, maximum SQS
 concurrency two, no reserved concurrency, one recovery invocation per minute,
 and no VPC/NAT gateway, new extraction calls, SES or per-user dedicated resources.
 
-## Timing and review
+## Review
 
-Emails include SEC acceptance, documents-ready, extraction start/end, event
-creation, notification preparation and submission-attempt timestamps in UTC.
-The dispatch record adds `sns_accepted_at`, SNS MessageId and failure counters.
-Discovery timing: when the producer supplies optional
-`source.discovered_at`, emails show **Finbot discovery (first observed on EDGAR)**
-between SEC acceptance and documents ready. This is Finbot's first observation,
-not SEC publication time. Validation requires acceptance <= discovery <= readiness.
-Older events remain valid and display discovery as unavailable. Saved notifications
-keep their original bodies; this applies to future notifications without replay,
-reprocessing or resending. Release notifications first, then earnings, then filings.
-
-SNS acceptance is not proof of mail-server or inbox delivery. Record inbox
-arrival manually during the pilot. These are email transport tests, not an
-evaluation of a future SES/native-push delivery path.
-
-For accuracy, review reported/adjusted values, fiscal year/quarter, currency and
-share denomination against the linked original documents. Keep notes with the
-event ID. Separate accepted events from an 8-K, 10-Q or subsequent reprocessing
-are intentionally separate alerts; the pilot does not collapse fiscal periods.
-Rejected/review/empty extraction outcomes do not emit this upstream event and
-are therefore outside the success-email stream. The daily cross-stage summary
-is deferred; use upstream monitoring to check completeness during the pilot.
+SNS acceptance is not proof of mail-server or inbox delivery. The record saves when the event was received
+(`prepared_at`), when sending started and when SNS accepted it, with the SNS MessageId and failure counters. Reports are unchecked AI drafts.
 
 Inspect a saved notification (read-only AWS API):
 
 ```bash
-.venv/bin/python -m finbot_notifications inspect 'earnings.extracted:1.0:<64-hex-id>' \
+.venv/bin/python -m finbot_notifications inspect 'briefing/<accession>/<64-hex-snapshot>' \
   --recipient '<your-email-address>' --table finbot-notifications-prod --region us-east-1
 ```
+
+The same command reads the older EPS alerts by their `earnings.extracted:1.0:<64-hex-id>` IDs.
 
 States: `pending`, `claimed`, `sending`, `deferred`, `published`, `skipped`,
 `failed`, `uncertain`. `published` means SNS acknowledged the request.
@@ -185,35 +155,12 @@ the console/logs/failure queues remain necessary if that email path is unhealthy
 
 ## Deployment
 
-Use the [deployment runbook](docs/DEPLOYMENT.md) for infrastructure checks,
-production releases, approvals and recovery. Preserve the existing subscription,
-cutoff, preferences and consumption state. A routine release never requires a
-test email or subscription reset.
+See the [deployment guide](docs/DEPLOYMENT.md) for releases, pausing, settings and alarms. A release never sends a test email.
 
-## Contract provenance
+## Contract
 
-`schemas/earnings_extracted_v1.json` is a consumer-owned snapshot of
-`finbot-earnings` commit `01de83c`'s `earnings_extracted_v1.schema.json`, with the
-title updated to identify this snapshot. Runtime does not read the sibling repo.
-Future contract changes must be deliberately reviewed and covered by tests here.
-
-The consumer snapshot now also accepts optional `source.discovered_at`, matching
-the producer's compatible 1.0 contract addition. The field is copied without inference;
-historical events without it remain valid.
-
-Supported provenance includes prompt `eps-v6` and
-`eps-v7`, and preparation `filing-html-text-images-v1`, `-v2`, `-v3`, and `-v4`
-(full `filing-html-text-images-` prefix for each). V2 identifies byte-verified
-rasters. V3 introduced automatic issuer attribution/source validation. V4 retains
-upstream supporting evidence for audits but removes financial evidence checks as
-publication gates. The v7 prompt, event fields, filtering, formatting and delivery
-behavior are unchanged. Historical provenance remains valid and unknown versions
-remain invalid. Notifications validates the source topic/event contract; it does
-not reinterpret EPS or verify upstream financial evidence.
-
-For provenance changes, deploy consumer compatibility before the upstream
-earnings release. Explicit upstream issuer ambiguity/conflicts
-and schema/consistency failures still produce no accepted event. Reprocessing a
-previously blocked filing can produce a new event/email; existing notification
-history and deduplication remain intact. Local checks perform no deployment or
-live sends.
+[`briefing_finished_v1.json`](src/finbot_notifications/schemas/briefing_finished_v1.json) is this package's own copy of
+the worker's schema, with a different title. The
+[worker guide](https://github.com/ilancooke/finbot-investigations/blob/main/docs/BRIEFING_WORKER.md) explains each status
+and reason. Runtime does not read the sibling repository. When the contract changes, update this copy, its examples and
+the sentence for any new reason here, and deploy this package before the worker.

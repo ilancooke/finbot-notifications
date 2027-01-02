@@ -1,6 +1,6 @@
 """Local preview is offline. Inspection uses AWS read-only APIs."""
 import argparse
-from datetime import datetime, timezone
+from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -14,6 +14,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     preview = sub.add_parser("preview", help="Render an event without sending it")
     preview.add_argument("event", type=Path)
+    preview.add_argument("--report", type=Path, help="The saved briefing.md, for a ready event")
     inspect = sub.add_parser("inspect", help="Read a notification record from DynamoDB")
     inspect.add_argument("event_id")
     inspect.add_argument("--recipient", required=True)
@@ -21,7 +22,15 @@ def main():
     inspect.add_argument("--region", default="us-east-1")
     args = parser.parse_args()
     if args.command == "preview":
-        subject, body = format_email(parse_event(args.event.read_text()), datetime.now(timezone.utc))
+        event, report = parse_event(args.event.read_text("utf-8")), None
+        if args.report:
+            data = args.report.read_bytes()
+            if event["report"] and sha256(data).hexdigest() != event["report"]["sha256"]:
+                parser.error("The report does not match the event's hash")
+            report = data.decode("utf-8")
+        elif event["report"]:
+            parser.error("A ready event needs --report")
+        subject, body = format_email(event, report)
         print("Subject: " + subject + "\n\n" + body)
     else:
         import boto3

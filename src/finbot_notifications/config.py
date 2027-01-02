@@ -21,9 +21,10 @@ class Settings:
     region: str
     recipient: str
     source_topic_arn: str
+    report_bucket: str
     live_after: str
     tickers: tuple[str, ...] = ()
-    daily_limit: int = 100
+    daily_limit: int = 50
     max_attempts: int = 5
     stack_name: str = "finbot-notifications-prod"
 
@@ -34,6 +35,8 @@ class Settings:
             raise ValueError("Invalid recipient")
         if not re.fullmatch(rf"arn:aws:sns:{self.region}:{self.account}:[A-Za-z0-9_-]+", self.source_topic_arn):
             raise ValueError("Source SNS topic must match account and region")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", self.report_bucket):
+            raise ValueError("Invalid report bucket")
         timestamp(self.live_after)
         if type(self.daily_limit) is not int or not 1 <= self.daily_limit <= 1000:
             raise ValueError("Daily limit must be between 1 and 1000")

@@ -9,7 +9,7 @@ QUEUE = "arn:aws:sqs:us-east-1:123456789012:input"
 
 
 class Worker:
-    settings = SimpleNamespace(source_topic_arn="arn:aws:sns:us-east-1:123456789012:earnings")
+    settings = SimpleNamespace(source_topic_arn="arn:aws:sns:us-east-1:123456789012:briefings")
 
     def __init__(self):
         self.received = []
@@ -58,8 +58,8 @@ def test_scheduled_recovery(monkeypatch):
     assert module.handler({"action": "drain"}, None) == {"published": 1}
 
 
-def test_full_sqs_to_dispatch_path_and_duplicate_acknowledgment(monkeypatch, store, mail, settings, clock, event):
-    worker = NotificationService(store, mail, settings, now=clock.now, sleep=clock.advance)
+def test_full_sqs_to_dispatch_path_and_duplicate_acknowledgment(monkeypatch, store, mail, reports, settings, clock, event):
+    worker = NotificationService(store, mail, reports, settings, now=clock.now, sleep=clock.advance)
     monkeypatch.setattr(module, "_service", worker)
     monkeypatch.setenv("NOTIFICATIONS_INPUT_QUEUE_ARN", QUEUE)
     entry = record()

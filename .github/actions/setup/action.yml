@@ -1,0 +1,18 @@
+name: Set up pinned tools
+description: Python 3.13, Node 24 and every dependency at the versions in this repository
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: '3.13'
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: '24'
+        cache: npm
+    - shell: bash
+      run: |
+        python -m venv .venv
+        .venv/bin/python -m pip install -q -r requirements-dev.lock
+        .venv/bin/python -m pip install -q --no-deps --no-build-isolation -e .
+        npm ci --ignore-scripts --no-audit --no-fund

@@ -47,6 +47,10 @@ class DynamoStore:
     def get(self, key):
         return self.table.get_item(Key={"pk": key}, ConsistentRead=True).get("Item")
 
+    def find(self, event, recipient):
+        """The saved record for this event, if any. A rerun report keeps its event ID, and the first email stands."""
+        return self.get(notification_key(event["event_id"], recipient))
+
     def stage(self, event, recipient, subject, message, decision, now):
         raw = canonical(event)
         item = dict(pk=notification_key(event["event_id"], recipient), event_id=event["event_id"],
@@ -59,10 +63,7 @@ class DynamoStore:
             self.table.put_item(Item=item, ConditionExpression=Attr("pk").not_exists())
             return item
         except self.client.exceptions.ConditionalCheckFailedException:
-            existing = self.get(item["pk"])
-            if existing["event_sha256"] != item["event_sha256"]:
-                raise ValueError("Event identity reused with changed content") from None
-            return existing
+            return self.find(event, recipient)
 
     def claim(self, key, now):
         record = self.get(key)

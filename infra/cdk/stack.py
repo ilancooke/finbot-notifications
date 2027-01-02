@@ -2,19 +2,21 @@
 from dataclasses import asdict
 import json
 
-from aws_cdk import DefaultStackSynthesizer, CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import CliCredentialsStackSynthesizer, CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_cloudwatch as cw, aws_cloudwatch_actions as actions
 from aws_cdk import aws_dynamodb as ddb, aws_events as events, aws_events_targets as targets
 from aws_cdk import aws_iam as iam, aws_lambda as function, aws_lambda_event_sources as sources
-from aws_cdk import aws_logs as logs, aws_sns as sns, aws_sqs as sqs, aws_s3 as s3
+from aws_cdk import aws_logs as logs, aws_sns as sns, aws_sqs as sqs
+
+
+def release_bucket(account):
+    return f"finbot-notifications-releases-{account}"
 
 
 class NotificationsStack(Stack):
-    def __init__(self, scope, construct_id, *, settings, asset_path=None, asset_location=None,
-                 code_sha256=None, runtime_boundary_arn=None, consumption_enabled=False, **kwargs):
-        if asset_location is not None:
-            kwargs.setdefault("synthesizer", DefaultStackSynthesizer(generate_bootstrap_version_rule=False))
-        super().__init__(scope, construct_id, termination_protection=True, **kwargs)
+    def __init__(self, scope, construct_id, *, settings, asset, consumption_enabled=False, **kwargs):
+        super().__init__(scope, construct_id, termination_protection=True, synthesizer=CliCredentialsStackSynthesizer(
+            file_assets_bucket_name=release_bucket(settings.account), bucket_prefix="assets/"), **kwargs)
         prefix = settings.stack_name
         table = ddb.Table(self, "Dispatches", table_name=prefix,
             partition_key=ddb.Attribute(name="pk", type=ddb.AttributeType.STRING),
@@ -49,32 +51,25 @@ class NotificationsStack(Stack):
         recipient.node.add_dependency(email_failed)
         group = logs.LogGroup(self, "Logs", log_group_name="/finbot/" + prefix,
             retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.RETAIN)
-        boundary = None if runtime_boundary_arn is None else iam.ManagedPolicy.from_managed_policy_arn(
-            self, "RuntimeBoundary", runtime_boundary_arn)
+        boundary = iam.ManagedPolicy.from_managed_policy_arn(self, "RuntimeBoundary",
+            f"arn:aws:iam::{settings.account}:policy/finbot-notifications-runtime-boundary")
         role = iam.Role(self, "WorkerRole", assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"), permissions_boundary=boundary)
         group.grant_write(role)
         role.add_to_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], resources=[table.table_arn]))
         role.add_to_policy(iam.PolicyStatement(actions=["dynamodb:Query"], resources=[table.table_arn + "/index/DueWork"]))
         role.add_to_policy(iam.PolicyStatement(actions=["sns:Publish", "sns:ListSubscriptionsByTopic"], resources=[email.topic_arn]))
-        if asset_location is None:
-            code = function.Code.from_asset(str(asset_path))
-        else:
-            bucket = s3.Bucket.from_bucket_name(self, "ReleaseArchive", asset_location["S3Bucket"])
-            code = function.Code.from_bucket(bucket, asset_location["S3Key"], object_version=asset_location["S3ObjectVersion"])
+        role.add_to_policy(iam.PolicyStatement(actions=["s3:GetObject"],
+            resources=[f"arn:aws:s3:::{settings.report_bucket}/reports/*/run/briefing.md"]))
         worker = function.Function(self, "Worker", function_name=prefix, runtime=function.Runtime.PYTHON_3_13,
             architecture=function.Architecture.X86_64,
-            code=code,
+            code=function.Code.from_asset(str(asset)),
             handler="finbot_notifications.handler.handler", role=role, memory_size=256, timeout=Duration.seconds(60),
             logging_format=function.LoggingFormat.JSON, log_group=group,
             application_log_level_v2=function.ApplicationLogLevel.INFO,
             environment={"NOTIFICATIONS_SETTINGS": json.dumps(asdict(settings)), "NOTIFICATIONS_TABLE": table.table_name,
                          "NOTIFICATIONS_EMAIL_TOPIC": email.topic_arn, "NOTIFICATIONS_INPUT_QUEUE_ARN": incoming.queue_arn})
-        if code_sha256 is not None:
-            worker.invalidate_version_based_on(code_sha256)
         version = worker.current_version
         version.apply_removal_policy(RemovalPolicy.RETAIN)
-        if code_sha256 is not None:
-            version.node.default_child.add_property_override("CodeSha256", code_sha256)
         live = function.Alias(self, "Production", alias_name="production", version=version)
         # Keep the existing mapping construct path/logical ID while changing its target.
         worker.add_event_source(sources.SqsEventSource(incoming, batch_size=1, report_batch_item_failures=True,

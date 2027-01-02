@@ -1,6 +1,8 @@
 """AWS adapters; clients are created only by the explicit runtime factory."""
+from hashlib import sha256
 import json
 import os
+import re
 
 from .config import Settings
 from .service import NotificationService, SubscriptionPending
@@ -32,6 +34,26 @@ class SNSMail:
         return message_id
 
 
+class S3Reports:
+    """Reads saved reports, and only from the worker's own bucket and layout."""
+    MAX_BYTES = 64 * 1024
+
+    def __init__(self, client, bucket):
+        self.client, self.bucket = client, bucket
+
+    def read(self, event):
+        prefix = f"reports/{event['filing']['filing_id']}/"
+        found = re.fullmatch(rf"s3://{re.escape(self.bucket)}/({re.escape(prefix)}[0-9]+/run/briefing\.md)", event["report"]["uri"])
+        if not found:
+            raise ValueError("Unexpected report location")
+        data = self.client.get_object(Bucket=self.bucket, Key=found[1])["Body"].read(self.MAX_BYTES + 1)
+        if len(data) > self.MAX_BYTES:
+            raise ValueError("Report exceeds size limit")
+        if sha256(data).hexdigest() != event["report"]["sha256"]:
+            raise ValueError("Report does not match its event")
+        return data.decode("utf-8")
+
+
 def runtime():
     import boto3
     from botocore.config import Config
@@ -42,4 +64,5 @@ def runtime():
     sns_config = Config(connect_timeout=3, read_timeout=5, retries={"mode": "standard", "total_max_attempts": 1})
     store = DynamoStore(session.resource("dynamodb", config=config).Table(os.environ["NOTIFICATIONS_TABLE"]))
     return NotificationService(store, SNSMail(session.client("sns", config=sns_config),
-        os.environ["NOTIFICATIONS_EMAIL_TOPIC"], settings.recipient), settings)
+        os.environ["NOTIFICATIONS_EMAIL_TOPIC"], settings.recipient),
+        S3Reports(session.client("s3", config=config), settings.report_bucket), settings)

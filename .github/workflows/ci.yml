@@ -1,74 +1,111 @@
-name: CI
+name: Check and deploy
+# Pull requests only run the checks. A merge to main also deploys, once NOTIFICATIONS_DEPLOY_ENABLED is "true".
 'on':
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CDK_DISABLE_CLI_TELEMETRY: '1'
 jobs:
   check:
-    outputs:
-      artifact: ${{ steps.build_id.outputs.artifact }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      JSII_RUNTIME_PACKAGE_CACHE: /tmp/finbot-notifications-jsii
-      CDK_DISABLE_CLI_TELEMETRY: '1'
-      FINBOT_NOTIFICATIONS_CONFIG: infra/cdk/config.example.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.13'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '24'
-          cache: npm
-      - name: Install pinned dependencies
+      - uses: ./.github/actions/setup
+      - name: Offline tests
         run: |
-          python -m venv .venv
-          .venv/bin/python -m pip install -r requirements-dev.lock
-          .venv/bin/python -m pip install --no-deps -e .
-          npm ci --ignore-scripts --no-audit --no-fund
-      - name: Offline checks
-        run: |
-          .venv/bin/python -m compileall -q src tests infra scripts
-          .venv/bin/python -m pytest
           .venv/bin/python -m pip check
+          .venv/bin/python -m pytest -q
           .venv/bin/python -m build
-          git diff --check
-          .venv/bin/python scripts/install_actionlint.py "$RUNNER_TEMP/finbot-tools"
-          "$RUNNER_TEMP/finbot-tools/actionlint" -shellcheck= -pyflakes=
-      - name: Build once and verify exact ZIP on native Lambda target
-        env:
-          PYTHONDONTWRITEBYTECODE: '1'
+          .venv/bin/python scripts/install_actionlint.py "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/actionlint" -shellcheck= -pyflakes=
+      - name: Build the Lambda package
+        run: .venv/bin/python scripts/build_lambda.py
+      - name: Test the package itself on Lambda's platform
+        run: .venv/bin/python -I -S scripts/verify_lambda.py build/lambda examples --native
+      - name: Build the AWS templates with example settings
         run: |
-          .venv/bin/python scripts/build_lambda.py
-          .venv/bin/python -m scripts.validate_release build --commit "$GITHUB_SHA" \
-            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
-          npm run synth -- --quiet
-          .venv/bin/python -m scripts.prepare_delivery_setup --example --output "$RUNNER_TEMP/access-review"
-      - id: build_id
-        run: echo "artifact=notifications-application-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - name: Retain tested application only
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+          npx cdk synth --strict --no-lookups --quiet
+          FINBOT_STACK=access npx cdk synth --strict --no-lookups --quiet --output "$RUNNER_TEMP/access"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: notifications-application-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            build/lambda.zip
-            build/asset-manifest.json
+          name: lambda
+          path: build/lambda.zip
           if-no-files-found: error
           retention-days: 14
-  delivery:
+  # Code changes deploy by themselves. Anything else waits for approval on the production-infrastructure environment.
+  compare:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NOTIFICATIONS_DELIVERY_ENABLED == 'true'
-    uses: ./.github/workflows/delivery.yml
-    secrets: inherit
-    with:
-      ci_artifact: ${{ needs.check.outputs.artifact }}
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.NOTIFICATIONS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
     permissions:
       contents: read
-      actions: read
       id-token: write
+    outputs:
+      route: ${{ steps.route.outputs.route }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: lambda
+          path: build
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - id: route
+        name: Compare with what is deployed
+        env:
+          NOTIFICATIONS_CONFIG_JSON: ${{ secrets.NOTIFICATIONS_CONFIG_JSON }}
+        run: |
+          .venv/bin/python -m scripts.mask_config
+          npx cdk synth --strict --no-lookups --quiet
+          .venv/bin/python -m scripts.deploy_route
+  deploy:
+    needs: compare
+    if: needs.compare.outputs.route == 'code' || needs.compare.outputs.route == 'infrastructure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: ${{ needs.compare.outputs.route == 'code' && 'production' || 'production-infrastructure' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: lambda
+          path: build
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Deploy
+        env:
+          NOTIFICATIONS_CONFIG_JSON: ${{ secrets.NOTIFICATIONS_CONFIG_JSON }}
+          BUILDER_ROLE_ARN: ${{ secrets.BUILDER_ROLE_ARN }}
+          ROUTE: ${{ needs.compare.outputs.route }}
+        run: |
+          .venv/bin/python -m scripts.mask_config
+          npx cdk synth --strict --no-lookups --quiet
+          .venv/bin/python -m scripts.deploy_route "$ROUTE"
+          npx cdk deploy finbot-notifications-prod --app cdk.out --role-arn "$BUILDER_ROLE_ARN" --require-approval never --progress events
